@@ -315,6 +315,8 @@ body.mode-front .admin-only{display:none!important}
 .report-bar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9000;width:min(580px,calc(100vw - 20px));background:#1a1814;color:#fff;border:1px solid #e53935;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.55;box-shadow:0 6px 24px rgba(0,0,0,.4)}
 .report-bar .rb-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .report-card{border:1px solid var(--paper-3);border-radius:var(--radius);background:var(--paper);padding:12px 14px;margin-bottom:10px}
+.note-mark{border-bottom:2px solid var(--nc,#888);background:color-mix(in srgb,var(--nc,#888) 18%,transparent);cursor:pointer;border-radius:2px}
+.note-mark::after{content:"💬";font-size:.62em;margin-left:1px;vertical-align:super}
 .report-chip{display:inline-block;font-size:11px;padding:1px 8px;border-radius:10px;background:rgba(229,57,53,.12);color:var(--red);font-weight:600}
 .report-chip.done{background:rgba(39,174,96,.12);color:var(--green)}
 .report-chip.pos{background:var(--paper-2);color:var(--ink-2);font-weight:400}
@@ -466,7 +468,9 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
   <div class="gate-card">
     <div class="gate-title">📖 小說閱讀助手</div>
     <div id="gateSetup" style="display:none">
-      <div class="gate-note">這個頁面需要管理者給你的「邀請連結」才能使用。請用邀請連結重新打開一次（只需要一次）。</div>
+      <div class="gate-note">第一次使用需要管理者給你的「邀請連結」。把連結（或邀請碼）貼在下面就可以，只需要貼一次。<br>（把網頁加到手機主畫面之後，網址列看不到也改不了，所以請在這裡貼上。）</div>
+      <textarea id="gateInvite" class="pinput" rows="3" placeholder="貼上邀請連結或邀請碼" style="font-size:12px"></textarea>
+      <button class="btn-g" style="background:var(--gold);color:#fff;border-color:var(--gold);padding:10px" onclick="submitInviteCode()">確定</button>
     </div>
     <div id="gateLogin" style="display:none;flex-direction:column;gap:10px">
       <div class="gate-note">請登入你的帳號。第一次使用時，輸入你想用的 Email 和密碼，會自動建立帳號；建立後需要等管理者核准。</div>
@@ -590,6 +594,7 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
     <!-- Chapter list -->
     <div class="detail-section-title" id="detailChapTitleBar">
       <span>章節目錄</span>
+      <button class="btn-ghost btn-sm" onclick="openReportModal({book:true})" title="回報這本書的問題（錯字、缺章、順序…）">🚩 回報問題</button>
       <div style="display:flex;gap:8px" class="admin-only" id="detailChapNormalActions">
         <button class="btn-g btn-sm" onclick="triggerBatchImport('detailBatchFiles')">&#65291; 新增</button>
         <button class="btn-g btn-sm" onclick="pickFolderForNovel()" title="選一個資料夾，裡面的 .txt 會變成新章節，文章寫到圖片檔名的地方會插入圖片（也可以直接把資料夾拖進這個頁面）">&#128193; 資料夾</button>
@@ -631,6 +636,7 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
       <div class="toc-top">
         <span class="toc-label">目錄</span>
         <div style="display:flex;gap:6px">
+          <button class="btn-ghost btn-sm" onclick="openReportModal({chapIdx:activeChapter})" title="回報目前這章的問題">🚩</button>
           <button class="btn-ghost btn-sm admin-only" onclick="triggerBatchImport('batchChapFiles')" title="新增章節（批次匯入 .txt 或截圖）">＋</button>
           <button class="btn-ghost btn-sm admin-only" onclick="pickFolderForNovel()" title="從資料夾新增章節">&#128193;</button>
           <input type="file" accept=".txt,image/*" multiple id="batchChapFiles" style="display:none">
@@ -770,7 +776,7 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
     <span class="hl-dot" style="background:#bbf7d0" onclick="selHighlight('hl-green')"></span>
     <span class="hl-dot" style="background:#fecdd3" onclick="selHighlight('hl-pink')"></span>
     <span class="hl-dot" style="background:#bfdbfe" onclick="selHighlight('hl-blue')"></span>
-    <button class="sel-btn" style="margin-left:4px;border-left:1px solid #eee" onclick="selHighlight('hl-yellow',true)">💬 留言</button>
+    <button class="sel-btn" style="margin-left:4px;border-left:1px solid #eee" onclick="selNote()">💬 留言</button>
     <button class="sel-btn" style="margin-left:4px;border-left:1px solid #eee" onclick="selReport()">🚩 回報</button>
     <button class="sel-btn" style="margin-left:4px;border-left:1px solid #eee;border-right:none" onclick="hideSelMenu()">✕</button>
   </div>
@@ -938,7 +944,8 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
         ③ 你把識別碼、名字、代表顏色加到下面的清單，再把產生的「安全規則」貼到 Firebase 控制台 → Firestore → 規則 → 發布。
       </div>
       <div id="readerOwnerInfo" style="font-size:12px;color:var(--ink-2)"></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-g btn-sm" onclick="copyInviteLink()">📋 複製邀請連結</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-g btn-sm" onclick="copyInviteLink()">📋 複製邀請連結</button><button class="btn-g btn-sm" onclick="downloadPresetConfig()">⬇ 下載 config.json</button></div>
+      <div style="font-size:12px;color:var(--ink-3);line-height:1.7">如果朋友會把網頁加到手機主畫面（主畫面的 App 看不到網址列，也沒辦法再打開邀請連結），建議把「config.json」放到 GitHub 上，跟前台網頁同一個資料夾上傳。這樣朋友打開網頁就自動帶有設定，只要登入就好，完全不用邀請連結。這個檔案只有 Firebase 設定和你的識別碼，沒有任何密碼。</div>
       <div id="readerList"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <input id="rdUid" class="pinput" placeholder="朋友的識別碼" style="flex:2;min-width:160px;font-size:12px">
@@ -963,6 +970,7 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
 
     <div class="settings-section" data-sec="data">
       <div class="settings-title">資料管理</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn-g btn-sm" onclick="uploadMySocialData(false)">⬆ 上傳本機的留言與畫線</button><span style="font-size:12px;color:var(--ink-3)">把以前存在這台裝置上的留言轉成共享留言上傳，畫線則上傳到你自己的雲端區塊</span></div>
       <div style="font-size:13px;color:var(--ink-2)">目前儲存 <strong id="storageNovelCount">0</strong> 本小說，<strong id="storageSize">—</strong></div>
       <div style="font-size:12px;color:var(--ink-3);margin-top:4px" id="storageRemain">—</div>
       <div style="height:6px;border-radius:4px;background:var(--paper-2);overflow:hidden;margin-top:6px">
@@ -987,6 +995,7 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
       <div style="font-size:13px;line-height:1.7;color:var(--ink-2)" id="readerAccountInfo">尚未登入</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn-g btn-sm" onclick="readerRefreshLibrary()">🔄 重新整理書庫</button>
+        <button class="btn-g btn-sm" onclick="uploadMySocialData(false)" title="把這台裝置上以前寫的留言、畫的線上傳到雲端">⬆ 上傳我的留言與畫線</button>
         <button class="btn-g btn-sm" onclick="readerLogout()">登出</button>
       </div>
     </div>
@@ -1125,6 +1134,7 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
     <div class="modal-body">
       <div id="reportWhere" style="font-size:12px;color:var(--ink-3);line-height:1.6"></div>
       <div id="reportQuote" class="note-quote" style="-webkit-line-clamp:4;padding:8px 10px;background:var(--paper-2);border-radius:var(--radius);margin:6px 0 10px"></div>
+      <select id="reportChap" class="pinput" style="display:none;margin-bottom:8px;font-size:13px"></select>
       <select id="reportCat" class="pinput" style="margin-bottom:8px;font-size:14px">
         <option>錯字／漏字</option>
         <option>文字亂碼</option>
@@ -1135,7 +1145,7 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
         <option>其他</option>
       </select>
       <textarea id="reportDesc" class="pinput" rows="4" placeholder="簡單描述問題（可以留空）…" style="resize:vertical;font-size:14px;line-height:1.6"></textarea>
-      <div style="font-size:11px;color:var(--ink-3);margin-top:6px">送出時會一併記下你現在讀到的章節和位置，管理者可以直接跳到那裡查看。</div>
+      <div style="font-size:11px;color:var(--ink-3);margin-top:6px">在閱讀畫面回報會一併記下你讀到的章節和位置，管理者可以直接跳到那裡查看；從章節目錄回報則記下書和章節。</div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
         <button class="btn-g btn-sm" onclick="closeModal('reportModal')">取消</button>
         <button class="btn-g btn-sm" style="background:var(--red);color:#fff;border-color:var(--red)" onclick="submitReport()">送出回報</button>
@@ -1172,7 +1182,7 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
         <button class="btn-g btn-sm" id="hlNoteDelBtn" style="margin-right:auto;color:var(--red)" onclick="deleteHlNote()">刪除留言</button>
         <button class="btn-g btn-sm" onclick="closeHlNoteModal()">取消</button>
-        <button class="btn-g btn-sm" style="background:var(--gold);color:#fff;border-color:var(--gold)" onclick="saveHlNote()">儲存</button>
+        <button class="btn-g btn-sm" id="hlNoteSaveBtn" style="background:var(--gold);color:#fff;border-color:var(--gold)" onclick="saveHlNote()">儲存</button>
       </div>
     </div>
   </div>
@@ -1327,7 +1337,7 @@ const APP_MODE = (()=>{
   let seg=''; try{ seg=decodeURIComponent(location.pathname.replace(/\/+$/,'').split('/').pop()||''); }catch(e){ seg=location.pathname; }
   return /^admin(?![a-z0-9])/i.test(seg) ? 'admin' : 'front';
 })();
-const BUILD_ID='2026-11-24.9'; // 每次改版會變；畫面右下角會顯示，用來確認瀏覽器載入的是不是最新版
+const BUILD_ID='2026-11-24.12'; // 每次改版會變；畫面右下角會顯示，用來確認瀏覽器載入的是不是最新版
 document.body.classList.add('mode-'+APP_MODE); // 前台隱藏 .admin-only 的管理功能（見 CSS）
 (function modeStamp(){
   const d=document.createElement('div');
@@ -2060,6 +2070,7 @@ function openNovel(idx){
 
 function showDetail(idx){
   activeNovel=idx;
+  ensureSocialData(idx);
   const n=novels[idx];
   detailChapTab='main';
   bulkDeleteMode=false;
@@ -2281,6 +2292,11 @@ function renderDetailChapList(){
       actions.appendChild(upBtn);actions.appendChild(downBtn);
     }
     if(!bulkDeleteMode){
+      // 每一章都有「🚩」：從目錄直接回報這一章的問題（前台、後台都看得到）
+      const rpBtn=document.createElement("button");
+      rpBtn.className="btn-ghost btn-sm";rpBtn.textContent="🚩";rpBtn.title="回報這一章的問題";rpBtn.style.padding="3px 6px";
+      rpBtn.addEventListener("click",e=>{e.stopPropagation();openReportModal({chapIdx:realIdx});});
+      actions.appendChild(rpBtn);
       const editBtn=document.createElement("button");
       editBtn.className="btn-g btn-sm admin-only";editBtn.textContent="✏";editBtn.style.padding="3px 8px";
       editBtn.addEventListener("click",e=>{e.stopPropagation();openEditModal(activeNovel,realIdx);});
@@ -2445,6 +2461,7 @@ function confirmBulkDelete(){
 
 function startReading(chapIdx){
   const n=novels[activeNovel];
+  ensureSocialData(activeNovel);
   document.getElementById("novelTitleBar").textContent=n.name;
   showView("viewNovel");
   tocChapTab = isSideStory(n.chapters[chapIdx]) ? 'extra' : 'main';
@@ -3960,7 +3977,7 @@ function renderContent(el, raw){
   plain(raw.slice(last));
   fitContentImages();
   // 畫線／留言：只有主閱讀區要還原（選取畫線也只在這個區塊做）
-  if(el.id==="paneContent") restoreHighlights(el);
+  if(el.id==="paneContent"){ restoreHighlights(el); restoreNotes(el); }
 }
 
 // 編輯時設定「選取那幾行」的對齊方式：靠左（預設，沒有標記）／置中／靠右。
@@ -4790,17 +4807,40 @@ function getViewportAnchor(){
   return {start, text:full.slice(start,start+80)};
 }
 let reportDraft=null;
+// 回報入口有三種：
+//  1. 閱讀中（底部工具列／選取文字的選單）：記下章節＋位置＋那句原文
+//  2. 章節目錄頁的「🚩」（某一章）：只記章節，沒有位置
+//  3. 章節目錄頁的「🚩 回報問題」（整本書）：可以選填是哪一章
 function openReportModal(pre){
-  if(activeNovel<0||activeChapter<0||!novels[activeNovel]?.chapters[activeChapter]){ showToast('請先打開一個章節'); return; }
-  const n=novels[activeNovel], c=n.chapters[activeChapter];
-  const pl=document.getElementById('paneLeft');
-  const range=pl.scrollHeight-pl.clientHeight;
-  const pct=range>0?Math.min(1,Math.max(0,pl.scrollTop/range)):0;
-  const anchor=(pre&&typeof pre.start==='number')?pre:(getViewportAnchor()||{start:null,text:''});
-  reportDraft={chapId:c.id, chapIdx:activeChapter, chapTitle:c.title||'', pct, start:anchor.start, text:(anchor.text||'').slice(0,120), fromSel:!!(pre&&typeof pre.start==='number')};
-  document.getElementById('reportWhere').textContent=`《${n.name||''}》${c.title||('第'+(activeChapter+1)+'章')} · 位置約 ${Math.round(pct*100)}%`;
-  const q=document.getElementById('reportQuote');
-  q.textContent=reportDraft.text?('「'+reportDraft.text.replace(/\s+/g,' ').trim()+'」'):'（會記錄你目前畫面所在的位置）';
+  const n=novels[activeNovel];
+  if(!n){ showToast('請先打開一本書'); return; }
+  const dlg=document.getElementById('reportChap');
+  let d;
+  if(pre && pre.book){
+    d={chapId:'', chapIdx:-1, chapTitle:'', pct:null, start:null, text:'', bookLevel:true};
+    dlg.innerHTML='<option value="">（整本書／不指定章節）</option>'+n.chapters.map((c,i)=>`<option value="${i}">${(c.title||('第'+(i+1)+'章')).replace(/</g,'&lt;')}</option>`).join('');
+    dlg.style.display='';
+    document.getElementById('reportWhere').textContent=`《${n.name||''}》`;
+    document.getElementById('reportQuote').textContent='（回報這本書的問題，例如缺章、章節順序、標題錯誤。可以在上面選是哪一章。）';
+  } else if(pre && typeof pre.chapIdx==='number' && pre.chapIdx>=0 && !(typeof pre.start==='number')){
+    const c=n.chapters[pre.chapIdx]; if(!c){ showToast('請先打開一個章節'); return; }
+    d={chapId:c.id, chapIdx:pre.chapIdx, chapTitle:c.title||'', pct:null, start:null, text:''};
+    dlg.style.display='none';
+    document.getElementById('reportWhere').textContent=`《${n.name||''}》${c.title||('第'+(pre.chapIdx+1)+'章')}`;
+    document.getElementById('reportQuote').textContent='（回報這一章的問題，沒有指定段落）';
+  } else {
+    if(activeChapter<0||!n.chapters[activeChapter]){ showToast('請先打開一個章節'); return; }
+    const c=n.chapters[activeChapter];
+    const pl=document.getElementById('paneLeft');
+    const range=pl.scrollHeight-pl.clientHeight;
+    const pct=range>0?Math.min(1,Math.max(0,pl.scrollTop/range)):0;
+    const anchor=(pre&&typeof pre.start==='number')?pre:(getViewportAnchor()||{start:null,text:''});
+    d={chapId:c.id, chapIdx:activeChapter, chapTitle:c.title||'', pct, start:anchor.start, text:(anchor.text||'').slice(0,120), fromSel:!!(pre&&typeof pre.start==='number')};
+    dlg.style.display='none';
+    document.getElementById('reportWhere').textContent=`《${n.name||''}》${c.title||('第'+(activeChapter+1)+'章')} · 位置約 ${Math.round(pct*100)}%`;
+    document.getElementById('reportQuote').textContent=d.text?('「'+d.text.replace(/\s+/g,' ').trim()+'」'):'（會記錄你目前畫面所在的位置）';
+  }
+  reportDraft=d;
   document.getElementById('reportDesc').value='';
   document.getElementById('reportCat').selectedIndex=0;
   openModal('reportModal');
@@ -4815,20 +4855,40 @@ function selReport(){
   window.getSelection()?.removeAllRanges();
   openReportModal(info);
 }
-function submitReport(){
+// 回報除了存在這台裝置，也會上傳到雲端 users/<管理者>/reports/<id>，管理者在後台就看得到
+async function uploadReport(n,rep){
+  if(!(fbUser && fsProjectId && typeof cloudOwnerUid==='function' && cloudOwnerUid())) return false;
+  const me=rankMeInfo();
+  await fsRestSet(`users/${cloudOwnerUid()}/reports/${rep.id}`, {
+    ...rep, novelId:n.id, novelName:n.name||'',
+    uid: rep.uid||fbUser.uid, name: rep.name||me.name, color: rep.color||me.color
+  });
+  return true;
+}
+async function submitReport(){
   if(!reportDraft) return;
   const n=novels[activeNovel]; if(!n) return;
   const d=reportDraft;
+  const me=rankMeInfo();
   const rep={id:genId('rp'), chapId:d.chapId, chapIdx:d.chapIdx, chapTitle:d.chapTitle, pct:d.pct, start:d.start, text:d.text,
     cat:document.getElementById('reportCat').value, desc:document.getElementById('reportDesc').value.trim().slice(0,1000),
-    createdAt:Date.now(), updatedAt:Date.now(), status:'open'};
+    createdAt:Date.now(), updatedAt:Date.now(), status:'open', uid:(fbUser&&fbUser.uid)||'', name:me.name, color:me.color};
+  if(d.bookLevel){
+    const v=document.getElementById('reportChap').value;
+    if(v!==''){ const c=n.chapters[+v]; if(c){ rep.chapId=c.id; rep.chapIdx=+v; rep.chapTitle=c.title||''; } }
+  }
   if(!Array.isArray(n.reports)) n.reports=[];
   n.reports.push(rep);
   persist();
-  triggerCloudSyncAfterEdit();
   reportDraft=null;
   closeModal('reportModal');
-  showToast('🚩 已送出回報，謝謝你！');
+  try{
+    const ok=await uploadReport(n,rep);
+    showToast(ok?'🚩 已送出回報，謝謝你！':'🚩 已記下回報（這台裝置還沒登入雲端，登入後管理者才看得到）',5000);
+  }catch(e){
+    console.error(e);
+    showToast('🚩 回報已存在這台裝置，但上傳失敗：'+e.message+(/權限/.test(e.message)?'（請管理者更新 Firestore 安全規則）':''),7000);
+  }
 }
 
 // ── 後台：回報清單 ──
@@ -4839,7 +4899,7 @@ function updateReportBadge(){
   const c=openReportsCount();
   b.style.display=c?'inline-block':'none'; b.textContent=c;
 }
-function goReports(){ showView('viewReports'); renderReports(); }
+function goReports(){ showView('viewReports'); renderReports(); fetchCloudReports(true); }
 async function adminMergeReportsFromDB(){
   try{
     const d=await idbGet('novels'); if(!Array.isArray(d)) return;
@@ -4856,30 +4916,34 @@ async function adminMergeReportsFromDB(){
     }
   }catch(e){ console.warn(e); }
 }
-async function fetchCloudReports(){
-  if(!fbUser || !fsProjectId){ showToast('請先到「系統設定」登入雲端'); return; }
-  showToast('讀取雲端的回報...');
-  let changed=0, errs=0;
-  for(const n of novels){
-    try{
-      const d=await fsRestGet(`users/${fbUser.uid}/novels/n_${n.id}`);
-      if(!d) continue;
-      const rn=fromFsDoc(d);
-      const merged=mergeReports(n.reports, rn.reports);
+async function fetchCloudReports(silent){
+  if(!fbUser || !fsProjectId){ if(!silent) showToast('請先到「系統設定」登入雲端'); return; }
+  if(!silent) showToast('讀取雲端的回報…');
+  try{
+    const docs=await fsListAllPaged(`users/${cloudOwnerUid()}/reports`, []);
+    let changed=0, unknown=0;
+    docs.forEach(d=>{
+      const r=fromFsDoc(d); if(!r||!r.id||!r.novelId) return;
+      const n=novels.find(x=>x.id===r.novelId);
+      if(!n){ unknown++; return; }
+      const merged=mergeReports(n.reports,[r]);
       if(JSON.stringify(merged)!==JSON.stringify(n.reports||[])){ n.reports=merged; changed++; }
-    }catch(e){
-      errs++;
-      if(isQuotaError(e)){ showToast('⏸ 今日雲端額度已用完，稍後再試',5000); break; }
-    }
+    });
+    if(changed) persist();
+    updateReportBadge();
+    if(document.getElementById('viewReports').classList.contains('active')) renderReports();
+    if(!silent) showToast(changed?`✅ 收到 ${changed} 則新的或更新的回報`:('沒有新的回報'+(unknown?`（有 ${unknown} 則是本機沒有的書）`:'')),4000);
+    else if(changed) showToast(`🚩 收到 ${changed} 則新的問題回報`);
+  }catch(e){
+    console.warn(e);
+    if(!silent) showToast(isQuotaError(e)?'⏸ 今日雲端額度已用完':'讀取失敗：'+e.message,5000);
   }
-  if(changed) persist();
-  updateReportBadge(); renderReports();
-  showToast(changed?`✅ 已更新 ${changed} 本書的回報`:('沒有新的回報'+(errs?`（${errs} 本讀取失敗）`:'')),4000);
 }
 function setReportStatus(ni, rid, status){
   const n=novels[ni]; const r=(n&&n.reports||[]).find(x=>x.id===rid); if(!r) return;
   r.status=status; r.updatedAt=Date.now();
   persist(); triggerCloudSyncAfterEdit();
+  uploadReport(n,r).catch(e=>console.warn('回報狀態上傳失敗',e));
   updateReportBadge(); renderReports();
 }
 function renderReports(){
@@ -4914,16 +4978,19 @@ function renderReports(){
     head.appendChild(title); head.appendChild(date); card.appendChild(head);
     const chips=document.createElement('div'); chips.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:8px 0';
     const c1=document.createElement('span'); c1.className='report-chip'; c1.textContent=r.cat||'其他';
-    const c2=document.createElement('span'); c2.className='report-chip pos'; c2.textContent='位置約 '+Math.round((r.pct||0)*100)+'%';
+    const c2=document.createElement('span'); c2.className='report-chip pos'; c2.textContent=(typeof r.pct==='number')?('位置約 '+Math.round(r.pct*100)+'%'):(r.chapId?'整章':'整本書');
     const c3=document.createElement('span'); c3.className='report-chip'+(r.status==='done'?' done':''); c3.textContent=r.status==='done'?'已處理':'未處理';
-    chips.appendChild(c1); chips.appendChild(c2); chips.appendChild(c3); card.appendChild(chips);
+    chips.appendChild(c1); chips.appendChild(c2); chips.appendChild(c3);
+    if(r.name){ const c4=document.createElement('span'); c4.className='report-chip pos'; c4.style.cssText='background:'+(r.color||'#888')+';color:#fff'; c4.textContent='回報者：'+r.name; chips.appendChild(c4); }
+    card.appendChild(chips);
     if(r.text){ const q=document.createElement('div'); q.className='note-quote'; q.style.cssText='-webkit-line-clamp:3;margin-bottom:6px'; q.textContent='「'+r.text.replace(/\s+/g,' ').trim()+'」'; card.appendChild(q); }
     if(r.desc){ const d=document.createElement('div'); d.className='note-text'; d.textContent=r.desc; card.appendChild(d); }
     const acts=document.createElement('div'); acts.style.cssText='display:flex;gap:8px;margin-top:10px;flex-wrap:wrap';
-    const jump=document.createElement('button'); jump.className='btn-g btn-sm'; jump.textContent=chap?'📍 跳到位置':'（章節已不存在）';
-    jump.disabled=!chap; if(!chap) jump.style.opacity='.5';
+    const isBook=!r.chapId;
+    const jump=document.createElement('button'); jump.className='btn-g btn-sm'; jump.textContent=isBook?'📖 打開這本書':(chap?'📍 跳到位置':'（章節已不存在）');
+    jump.disabled=!isBook&&!chap; if(!isBook&&!chap) jump.style.opacity='.5';
     jump.style.cssText+=';background:var(--gold);color:#fff;border-color:var(--gold)';
-    jump.onclick=()=>jumpToReport(ni,r.id);
+    jump.onclick=()=>{ if(isBook){ activeNovel=ni; showDetail(ni); } else jumpToReport(ni,r.id); };
     const st=document.createElement('button'); st.className='btn-g btn-sm';
     st.textContent=r.status==='done'?'↺ 重新開啟':'✓ 標記已處理';
     st.onclick=()=>setReportStatus(ni,r.id,r.status==='done'?'open':'done');
@@ -5058,8 +5125,10 @@ async function readerEnter(){
   const msg=document.getElementById('gateMsg'); if(msg) msg.textContent='';
   try{
     // 讀得到書庫根文件＝已被核准；403 代表還沒核准
+    convertLegacyNotes(); // 先把舊的留言抽出來存好，再跟雲端對書庫（對書庫可能會移除雲端已經沒有的書）
     const info=await syncLibraryFromCloud();
     await loadReaderProfile();
+    uploadMySocialData(true); // 登入成功後，自動把這台裝置以前的留言與畫線上傳一次
     hideReaderGate();
     updateReaderAccountInfo();
     if(info && info.needRepublish) showToast('部分書籍的章節目錄還沒發布，請管理者在後台重新發布（備份）一次',7000);
@@ -5438,6 +5507,288 @@ function showAdminSec(k){
   tabs.appendChild(rd);
   if(k==='readers'){ try{ renderReaderAdmin(); }catch(e){} }
   if(k==='audit'){ try{ renderAudit(); }catch(e){} }
+}
+
+
+// ══ 邀請資訊：連結／貼上／config.json 三種來源 ══
+function parseInviteText(t){
+  t=(t||'').trim();
+  const m=t.match(/invite=([^&\s]+)/);
+  const raw=m?m[1]:t;
+  let o;
+  try{ o=JSON.parse(atob(decodeURIComponent(raw))); }catch(e){ throw new Error('格式不正確，請確認有完整複製'); }
+  if(!(o&&o.apiKey&&o.projectId&&o.ownerUid)) throw new Error('邀請內容不完整');
+  return o;
+}
+function applyInvite(o){
+  localStorage.setItem('nr3_fbconfig', JSON.stringify({apiKey:o.apiKey, projectId:o.projectId}));
+  localStorage.setItem('nr3_owner_uid', o.ownerUid);
+}
+function submitInviteCode(){
+  const msg=document.getElementById('gateMsg');
+  try{
+    applyInvite(parseInviteText(document.getElementById('gateInvite').value));
+    msg.style.color='var(--ink-3)'; msg.textContent='已儲存，請登入';
+    try{ initFirebase(); }catch(e){ console.error(e); }
+    readerBoot();
+  }catch(e){ msg.style.color='var(--red)'; msg.textContent=e.message; }
+}
+// 網站資料夾裡如果有 config.json（後台「下載 config.json」做出來的），打開網頁就自動帶入設定
+async function loadPresetConfig(){
+  if(localStorage.getItem('nr3_owner_uid') && localStorage.getItem('nr3_fbconfig')) return;
+  try{
+    const r=await fetch('config.json',{cache:'no-cache'});
+    if(!r.ok) return;
+    const o=await r.json();
+    if(o && o.apiKey && o.projectId && o.ownerUid) applyInvite(o);
+  }catch(e){}
+}
+function downloadPresetConfig(){
+  if(!fbUser){ showToast('請先在「雲端」分頁登入你自己的帳號'); return; }
+  let cfg={}; try{ cfg=JSON.parse(localStorage.getItem('nr3_fbconfig')||'{}'); }catch(e){}
+  if(!cfg.apiKey||!cfg.projectId){ showToast('請先儲存 Firebase 設定'); return; }
+  const blob=new Blob([JSON.stringify({apiKey:cfg.apiKey, projectId:cfg.projectId, ownerUid:fbUser.uid},null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='config.json'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  showToast('已下載 config.json，請放進 GitHub，跟前台網頁同一個資料夾',6000);
+}
+
+
+// ══ 共享留言 ＆ 個人畫線（雲端）══
+// 留言：所有人都看得到，存在雲端 users/<管理者>/notes/<id>，用留言者的代表顏色區分；只能改／刪自己的。
+// 畫線：只有自己看得到，存在雲端自己的區塊 users/<管理者>/readers/<我的識別碼>/hl/<書id>，換裝置也在。
+// 以前的「畫線＋留言」是存在畫線物件裡（只在那台裝置）；第一次執行時會自動把它們轉成共享留言，
+// 登入雲端後上傳（也可以按「⬆ 上傳我的留言與畫線」手動上傳）。
+const sharedNotes={};   // 書 id → [留言]
+let noteCtx=null;       // 留言視窗目前的狀態
+function loadNotesCache(){ try{ const o=JSON.parse(localStorage.getItem('nr3_notes_cache')||'{}'); Object.keys(o).forEach(k=>{ sharedNotes[k]=o[k]; }); }catch(e){} }
+function saveNotesCache(){ try{ localStorage.setItem('nr3_notes_cache',JSON.stringify(sharedNotes)); }catch(e){} }
+function notesOf(nid){ return sharedNotes[nid]||[]; }
+function isMyNote(nt){ return (!nt.uid && nt.unsynced) || (fbUser && nt.uid===fbUser.uid); }
+function myIdentity(){ const me=rankMeInfo(); return {uid:(fbUser&&fbUser.uid)||'', name:me.name||'我', color:me.color||'#b5860d'}; }
+function socialReady(){ return !!(fbUser && fsProjectId && typeof cloudOwnerUid==='function' && cloudOwnerUid()); }
+
+// Firestore 結構化查詢：某個集合裡「欄位＝某值」的所有文件
+async function fsQueryEq(parentPath, collection, field, value){
+  await ensureFreshToken();
+  const r=await fetch(`${fsRestBase()}/${parentPath}:runQuery`,{method:'POST',
+    headers:{'Authorization':'Bearer '+fsIdToken,'Content-Type':'application/json'},
+    body:JSON.stringify({structuredQuery:{from:[{collectionId:collection}],where:{fieldFilter:{field:{fieldPath:field},op:'EQUAL',value:{stringValue:value}}}}})});
+  if(r.status===403) throw new Error('Firestore 權限不足：請管理者更新安全規則');
+  if(!r.ok){ const e=await r.json().catch(()=>({})); throw new Error((Array.isArray(e)?e[0]?.error?.message:e.error?.message)||r.statusText); }
+  const arr=await r.json();
+  return arr.filter(x=>x.document).map(x=>x.document);
+}
+
+// 以前存在畫線裡的留言 → 轉成共享留言（本機轉換，不需要網路；已轉過的不會重複）
+function convertLegacyNotes(){
+  let changed=0;
+  novels.forEach(n=>(n.chapters||[]).forEach(c=>(c.highlights||[]).forEach(h=>{
+    if(h.note && String(h.note).trim() && !h.noteId){
+      const t=h.noteAt||Date.now();
+      const nt={id:genId('nt'), novelId:n.id, chapId:c.id, uid:'', name:'', color:'', text:h.text||'', start:(typeof h.start==='number'?h.start:null), note:String(h.note).trim(), createdAt:t, updatedAt:t, unsynced:true};
+      (sharedNotes[n.id]||(sharedNotes[n.id]=[])).push(nt);
+      h.noteId=nt.id; delete h.note; delete h.noteAt; changed++;
+    }
+  })));
+  if(changed){ persist(); saveNotesCache(); }
+  return changed;
+}
+// 把還沒上傳的留言傳上雲端（補上留言者身分）
+async function flushPendingNotes(){
+  if(!socialReady()) return 0;
+  const me=myIdentity(); let n=0;
+  for(const nid of Object.keys(sharedNotes)){
+    for(const nt of sharedNotes[nid]){
+      if(!nt.unsynced) continue;
+      if(!nt.uid){ nt.uid=me.uid; nt.name=me.name; nt.color=me.color; }
+      if(nt.uid!==me.uid) continue;
+      const doc={...nt}; delete doc.unsynced;
+      await fsRestSet(`users/${cloudOwnerUid()}/notes/${nt.id}`, doc);
+      delete nt.unsynced; n++;
+    }
+  }
+  if(n) saveNotesCache();
+  return n;
+}
+async function fetchNovelNotes(ni){
+  const n=novels[ni]; if(!n || !socialReady()) return;
+  try{
+    const docs=await fsQueryEq(`users/${cloudOwnerUid()}`,'notes','novelId',n.id);
+    const cloud=docs.map(d=>fromFsDoc(d)).filter(x=>x&&x.id);
+    const pending=notesOf(n.id).filter(x=>x.unsynced);                 // 還沒上傳的留言留著
+    const ids=new Set(cloud.map(x=>x.id));
+    sharedNotes[n.id]=[...cloud, ...pending.filter(x=>!ids.has(x.id))];
+    saveNotesCache();
+    refreshNoteViews();
+  }catch(e){ console.warn('讀取留言失敗', e); }
+}
+function refreshNoteViews(){
+  try{
+    const pane=document.getElementById('paneContent');
+    if(pane && document.getElementById('viewNovel').classList.contains('active')) restoreNotes(pane);
+    renderTocViewTabs();
+    if(tocView==='notes') renderNotesList();
+    const dv=document.getElementById('viewDetail');
+    if(dv&&dv.classList.contains('active')) renderDetailChapList();
+  }catch(e){}
+}
+// 把共享留言標在內文上（每則用留言者的顏色）
+function restoreNotes(el){
+  const n=novels[activeNovel], c=n&&n.chapters[activeChapter]; if(!n||!c) return;
+  notesOf(n.id).filter(x=>x.chapId===c.id && x.text).forEach(nt=>{
+    if(el.querySelector(`mark.note-mark[data-note-id="${nt.id}"]`)) return;
+    const full=el.textContent; let pos=-1;
+    if(typeof nt.start==='number' && full.substr(nt.start,nt.text.length)===nt.text) pos=nt.start; else pos=full.indexOf(nt.text);
+    if(pos<0) return;
+    const mk=wrapTextRange(el,pos,nt.text.length,'note-mark'); if(!mk) return;
+    mk.dataset.noteId=nt.id; mk.style.setProperty('--nc', nt.color||'#888'); mk.title=(nt.name||'我')+'：'+nt.note;
+  });
+}
+document.addEventListener('click',function(e){
+  const mk=e.target.closest && e.target.closest('mark.note-mark');
+  if(!mk) return;
+  const pane=document.getElementById('paneContent'); if(!pane||!pane.contains(mk)) return;
+  e.preventDefault(); e.stopPropagation();
+  openNoteModalView(mk.dataset.noteId);
+},true);
+
+// 留言視窗：新增／查看（別人的唯讀、自己的可改可刪）
+function openNoteModalNew(info){
+  const n=novels[activeNovel], c=n&&n.chapters[activeChapter]; if(!n||!c) return;
+  noteCtx={mode:'new', draft:{start:(typeof info.start==='number'?info.start:null), text:info.text||''}};
+  const me=myIdentity();
+  document.getElementById('hlNoteChap').textContent=`${c.title||''} · 以「${me.name}」的身分留言（所有人都看得到）`;
+  document.getElementById('hlNoteQuote').textContent=noteCtx.draft.text;
+  const inp=document.getElementById('hlNoteInput'); inp.value=''; inp.readOnly=false;
+  document.getElementById('hlNoteDelBtn').style.display='none';
+  document.getElementById('hlNoteSaveBtn').style.display='';
+  openModal('hlNoteModal'); setTimeout(()=>inp.focus(),50);
+}
+function openNoteModalView(noteId){
+  const n=novels[activeNovel]; if(!n) return;
+  const nt=notesOf(n.id).find(x=>x.id===noteId); if(!nt) return;
+  const mine=isMyNote(nt);
+  noteCtx={mode:'view', noteId};
+  document.getElementById('hlNoteChap').textContent=`${nt.name||'我'} 的留言${nt.createdAt?' · '+new Date(nt.createdAt).toLocaleDateString('zh-TW'):''}${mine?'':'（唯讀）'}`;
+  document.getElementById('hlNoteQuote').textContent=nt.text||'';
+  const inp=document.getElementById('hlNoteInput'); inp.value=nt.note||''; inp.readOnly=!mine;
+  document.getElementById('hlNoteDelBtn').style.display=mine?'inline-flex':'none';
+  document.getElementById('hlNoteSaveBtn').style.display=mine?'':'none';
+  openModal('hlNoteModal');
+}
+async function saveNoteModal(){
+  const ctx=noteCtx; if(!ctx) return;
+  const text=document.getElementById('hlNoteInput').value.trim();
+  const n=novels[activeNovel], c=n&&n.chapters[activeChapter];
+  closeHlNoteModal();
+  if(!text){ showToast('留言內容是空的'); return; }
+  const me=myIdentity();
+  let nt;
+  if(ctx.mode==='new'){
+    nt={id:genId('nt'), novelId:n.id, chapId:c.id, uid:me.uid, name:me.name, color:me.color, text:ctx.draft.text, start:ctx.draft.start, note:text, createdAt:Date.now(), updatedAt:Date.now()};
+  } else {
+    nt=notesOf(n.id).find(x=>x.id===ctx.noteId); if(!nt) return;
+    nt.note=text; nt.updatedAt=Date.now();
+  }
+  const arr=sharedNotes[n.id]||(sharedNotes[n.id]=[]);
+  const i=arr.findIndex(x=>x.id===nt.id); if(i>=0) arr[i]=nt; else arr.push(nt);
+  // 更新畫面上的標記
+  const pane=document.getElementById('paneContent');
+  if(pane){ pane.querySelectorAll(`mark.note-mark[data-note-id="${nt.id}"]`).forEach(m=>{ const p=m.parentNode; while(m.firstChild) p.insertBefore(m.firstChild,m); p.removeChild(m); p.normalize(); }); restoreNotes(pane); }
+  try{
+    if(socialReady() && nt.uid){ const doc={...nt}; delete doc.unsynced; await fsRestSet(`users/${cloudOwnerUid()}/notes/${nt.id}`, doc); delete nt.unsynced; showToast('💬 留言已儲存並上傳'); }
+    else { nt.unsynced=true; showToast('💬 留言已存在這台裝置，登入雲端後會上傳',4500); }
+  }catch(e){
+    nt.unsynced=true; console.error(e);
+    showToast('留言已存在這台裝置，但上傳失敗：'+e.message,6000);
+  }
+  saveNotesCache(); refreshNoteViews();
+}
+async function deleteNoteModal(){
+  const ctx=noteCtx; if(!ctx||ctx.mode!=='view') return;
+  closeHlNoteModal();
+  deleteNoteById(ctx.noteId);
+}
+async function deleteNoteById(noteId){
+  const n=novels[activeNovel]; if(!n) return;
+  const arr=sharedNotes[n.id]||[]; const nt=arr.find(x=>x.id===noteId); if(!nt) return;
+  sharedNotes[n.id]=arr.filter(x=>x.id!==noteId);
+  saveNotesCache();
+  const pane=document.getElementById('paneContent');
+  if(pane) pane.querySelectorAll(`mark.note-mark[data-note-id="${noteId}"]`).forEach(m=>{ const p=m.parentNode; while(m.firstChild) p.insertBefore(m.firstChild,m); p.removeChild(m); p.normalize(); });
+  refreshNoteViews();
+  try{ if(socialReady() && !nt.unsynced) await fsRestDelete(`users/${cloudOwnerUid()}/notes/${noteId}`); showToast('留言已刪除'); }
+  catch(e){ showToast('已從這台裝置刪除，但雲端刪除失敗：'+e.message,5000); }
+}
+function selNote(){
+  if(!selRange||activeNovel<0){ hideSelMenu(); return; }
+  const pane=document.getElementById('paneContent');
+  const pre=document.createRange(); pre.selectNodeContents(pane); pre.setEnd(selRange.startContainer, selRange.startOffset);
+  const raw=selRange.toString(); const lead=raw.length-raw.trimStart().length;
+  const info={start:pre.toString().length+lead, text:(selText||raw).trim().slice(0,1000)};
+  hideSelMenu();
+  window.getSelection()?.removeAllRanges();
+  openNoteModalNew(info);
+}
+
+// ── 個人畫線：雲端同步（只有自己看得到）──
+const hlSyncTimers={};
+function hlDocPath(nid){ return `users/${cloudOwnerUid()}/readers/${fbUser.uid}/hl/${nid}`; }
+function hlChanged(n){
+  if(!n) return;
+  n.hlUpdatedAt=Date.now();
+  clearTimeout(hlSyncTimers[n.id]);
+  hlSyncTimers[n.id]=setTimeout(()=>{ uploadHighlights(n).catch(e=>console.warn('畫線上傳失敗',e)); },2500);
+}
+async function uploadHighlights(n){
+  if(!socialReady()) return false;
+  const by={};
+  n.chapters.forEach(c=>{ if(c.highlights&&c.highlights.length) by[c.id]=c.highlights.map(h=>({id:String(h.id), text:h.text||'', start:(typeof h.start==='number'?h.start:null), cls:h.cls||'hl-yellow'})); });
+  await fsRestSet(hlDocPath(n.id),{by, updatedAt:n.hlUpdatedAt||Date.now()});
+  return true;
+}
+// 開啟一本書時：比較本機和雲端的畫線，取比較新的那份
+async function loadHighlightsCloud(ni){
+  const n=novels[ni]; if(!n||!socialReady()) return;
+  try{
+    const d=await fsRestGet(hlDocPath(n.id));
+    const hasLocal=n.chapters.some(c=>c.highlights&&c.highlights.length);
+    if(!d){ if(hasLocal){ if(!n.hlUpdatedAt) n.hlUpdatedAt=Date.now(); await uploadHighlights(n); } return; }
+    const cd=fromFsDoc(d), cloudAt=cd.updatedAt||0, localAt=n.hlUpdatedAt||0;
+    if(cloudAt>localAt){
+      const by=cd.by||{};
+      n.chapters.forEach(c=>{ c.highlights=(by[c.id]||[]).map(h=>({id:h.id,text:h.text,start:(typeof h.start==='number'?h.start:undefined),cls:h.cls})); });
+      n.hlUpdatedAt=cloudAt; persist();
+      if(activeNovel===ni && document.getElementById('viewNovel').classList.contains('active') && activeChapter>=0) loadChapter(activeChapter);
+    } else if(localAt>cloudAt){ await uploadHighlights(n); }
+  }catch(e){ console.warn('畫線同步失敗', e); }
+}
+const socialLoadedAt={};
+function ensureSocialData(ni){
+  const n=novels[ni]; if(!n) return;
+  if(Date.now()-(socialLoadedAt[n.id]||0)<120000) return; // 兩分鐘內不重複讀
+  socialLoadedAt[n.id]=Date.now();
+  fetchNovelNotes(ni); loadHighlightsCloud(ni);
+}
+// 一次把這台裝置上的留言與畫線全部上傳（登入後會自動做一次；也可以手動按）
+async function uploadMySocialData(silent){
+  if(!socialReady()){ if(!silent) showToast('請先登入雲端'); return; }
+  try{
+    const conv=convertLegacyNotes();
+    const notes=await flushPendingNotes();
+    let hls=0;
+    for(const n of novels){
+      if(n.chapters.some(c=>c.highlights&&c.highlights.length)){ if(!n.hlUpdatedAt) n.hlUpdatedAt=Date.now(); await uploadHighlights(n); hls++; }
+    }
+    persist();
+    refreshNoteViews();
+    if(!silent) showToast(`✅ 已上傳 ${notes} 則留言、${hls} 本書的畫線${conv?`（其中 ${conv} 則是以前存在畫線裡的舊留言）`:''}`,6000);
+    else if(notes||hls) console.log('已自動上傳留言與畫線',notes,hls);
+  }catch(e){
+    console.error(e);
+    if(!silent) showToast('上傳失敗：'+e.message+(/權限/.test(e.message)?'（請管理者更新 Firestore 安全規則）':''),7000);
+  }
 }
 
 // ══ Novel tags ══
@@ -8117,7 +8468,7 @@ function selHighlight(cls, thenNote){
     if(!c.highlights) c.highlights = [];
     const hl = { id: mark.dataset.hlId, text: selText.slice(0,1000), start, cls };
     c.highlights.push(hl);
-    persist();
+    persist(); hlChanged(n);
     hideSelMenu();
     window.getSelection()?.removeAllRanges();
     if(thenNote) openHlNoteModal(activeChapter, hl.id);
@@ -8147,7 +8498,7 @@ function openHlNoteModal(chapIdx, hlId){
   openModal('hlNoteModal');
   setTimeout(()=>document.getElementById('hlNoteInput').focus(), 50);
 }
-function closeHlNoteModal(){ closeModal('hlNoteModal'); hlNoteTarget=null; }
+function closeHlNoteModal(){ closeModal('hlNoteModal'); hlNoteTarget=null; noteCtx=null; const i=document.getElementById('hlNoteInput'); if(i) i.readOnly=false; }
 function applyHlNote(chapIdx, hlId, text){
   const hl = findHl(chapIdx, hlId); if(!hl) return;
   if(text){ hl.note = text; hl.noteAt = Date.now(); } else { delete hl.note; delete hl.noteAt; }
@@ -8166,6 +8517,7 @@ function applyHlNote(chapIdx, hlId, text){
   if(dv&&dv.classList.contains("active")) renderDetailChapList();
 }
 function saveHlNote(){
+  if(noteCtx){ return saveNoteModal(); }
   if(!hlNoteTarget) return;
   const text = document.getElementById('hlNoteInput').value.trim();
   applyHlNote(hlNoteTarget.chapIdx, hlNoteTarget.hlId, text);
@@ -8173,26 +8525,27 @@ function saveHlNote(){
   closeHlNoteModal();
 }
 function deleteHlNote(){
+  if(noteCtx){ return deleteNoteModal(); }
   if(!hlNoteTarget) return;
   applyHlNote(hlNoteTarget.chapIdx, hlNoteTarget.hlId, '');
   showToast('留言已刪除（畫線保留）');
   closeHlNoteModal();
 }
+// 畫線選單的「💬」：針對這段畫線的文字寫一則（共享的）留言
 function editHlNote(){
   if(!editingHlId) return;
-  const id = editingHlId;
+  const h=findHl(activeChapter, editingHlId);
   hideHlEditMenu();
-  openHlNoteModal(activeChapter, id);
+  if(h) openNoteModalNew({start:(typeof h.start==='number'?h.start:null), text:h.text});
 }
 
 // ── 目錄頁的留言區 ──
 let tocView = 'chapters'; // 'chapters' | 'bookmarks' | 'notes'
 function collectNotes(n){
+  const order=new Map(); getSortedChapterIndices(n).forEach((i,k)=>order.set(n.chapters[i].id,{i,k}));
   const out=[];
-  getSortedChapterIndices(n).forEach(i=>{
-    const c=n.chapters[i];
-    (c.highlights||[]).forEach(h=>{ if(h.note && h.note.trim()) out.push({chapIdx:i, chapTitle:c.title||('第'+(i+1)+'章'), hl:h}); });
-  });
+  notesOf(n.id).forEach(nt=>{ const o=order.get(nt.chapId); if(!o) return; out.push({chapIdx:o.i, k:o.k, chapTitle:n.chapters[o.i].title||('第'+(o.i+1)+'章'), note:nt}); });
+  out.sort((a,b)=>a.k-b.k || (a.note.createdAt||0)-(b.note.createdAt||0));
   return out;
 }
 function renderTocViewTabs(){
@@ -8218,33 +8571,54 @@ function renderNotesList(target, ctx){
   if(!notes.length){
     const e=document.createElement('div');
     e.style.cssText='font-size:13px;color:var(--ink-3);padding:20px 16px;text-align:center;line-height:1.7';
-    e.textContent='還沒有留言。選取內文的一段文字，點「💬 留言」就能寫下感想。';
+    e.textContent='還沒有留言。選取內文的一段文字，點「💬 留言」就能寫下感想，所有人都看得到，並用顏色分是誰留的。';
     list.appendChild(e); return;
   }
   let lastChap=-1;
-  notes.forEach(({chapIdx,chapTitle,hl})=>{
+  notes.forEach(({chapIdx,chapTitle,note})=>{
     if(chapIdx!==lastChap){
       const h=document.createElement('div'); h.className='note-chap-head'; h.textContent=chapTitle; list.appendChild(h);
       lastChap=chapIdx;
     }
-    const item=document.createElement('div'); item.className='note-item';
-    const q=document.createElement('div'); q.className='note-quote';
-    const qs=document.createElement('span'); qs.className=hl.cls||'hl-yellow'; qs.textContent=hl.text; q.appendChild(qs);
-    const t=document.createElement('div'); t.className='note-text'; t.textContent=hl.note;
+    const mine=isMyNote(note);
+    const item=document.createElement('div'); item.className='note-item'; item.style.borderLeft='4px solid '+(note.color||'#888');
+    const q=document.createElement('div'); q.className='note-quote'; q.textContent='「'+(note.text||'')+'」'; q.style.opacity='.85';
+    const t=document.createElement('div'); t.className='note-text'; t.textContent=note.note;
     const meta=document.createElement('div'); meta.className='note-meta';
-    const d=document.createElement('span'); d.textContent=hl.noteAt?new Date(hl.noteAt).toLocaleDateString('zh-TW'):'';
-    const acts=document.createElement('span');
-    const eb=document.createElement('button'); eb.className='btn-ghost btn-sm'; eb.textContent='✏'; eb.style.padding='2px 8px';
-    eb.onclick=e=>{ e.stopPropagation(); openHlNoteModal(chapIdx,hl.id); };
-    const db=document.createElement('button'); db.className='btn-ghost btn-sm'; db.textContent='🗑'; db.style.padding='2px 8px';
-    db.onclick=e=>{ e.stopPropagation(); showConfirm('刪除這則留言？（畫線會保留）',()=>{ applyHlNote(chapIdx,hl.id,''); }); };
-    acts.appendChild(eb); acts.appendChild(db);
-    meta.appendChild(d); meta.appendChild(acts);
+    const who=document.createElement('span');
+    const dot=document.createElement('span'); dot.style.cssText=`display:inline-block;width:9px;height:9px;border-radius:50%;background:${note.color||'#888'};margin-right:5px`;
+    who.appendChild(dot);
+    who.appendChild(document.createTextNode((note.name||'我')+(note.createdAt?'　'+new Date(note.createdAt).toLocaleDateString('zh-TW'):'')+(note.unsynced?'　（尚未上傳）':'')));
+    meta.appendChild(who);
+    if(mine){
+      const acts=document.createElement('span');
+      const eb=document.createElement('button'); eb.className='btn-ghost btn-sm'; eb.textContent='✏'; eb.style.padding='2px 8px';
+      eb.onclick=e=>{ e.stopPropagation(); openNoteModalView(note.id); };
+      const db=document.createElement('button'); db.className='btn-ghost btn-sm'; db.textContent='🗑'; db.style.padding='2px 8px';
+      db.onclick=e=>{ e.stopPropagation(); showConfirm('刪除這則留言？',()=>deleteNoteById(note.id)); };
+      acts.appendChild(eb); acts.appendChild(db); meta.appendChild(acts);
+    }
     item.appendChild(q); item.appendChild(t); item.appendChild(meta);
-    item.onclick=()=>jumpToHighlight(chapIdx, hl.id);
+    item.onclick=()=>jumpToNote(chapIdx, note.id);
     list.appendChild(item);
   });
 }
+function jumpToNote(chapIdx, noteId){
+  if(inlineEditing){ showToast('請先儲存或取消編輯再跳轉'); return; }
+  closeToc();
+  const go=()=>{
+    const mark=document.querySelector(`#paneContent mark.note-mark[data-note-id="${noteId}"]`);
+    if(!mark){ showToast('找不到這段文字（內文可能被修改過）'); return; }
+    mark.scrollIntoView({block:'center',behavior:'smooth'});
+    mark.classList.add('hl-flash');
+    setTimeout(()=>mark.classList.remove('hl-flash'),1900);
+  };
+  const inReader=document.getElementById("viewNovel").classList.contains("active");
+  if(!inReader){ startReading(chapIdx); setTimeout(go,420); }
+  else if(chapIdx!==activeChapter){ loadChapter(chapIdx); setTimeout(go,260); }
+  else go();
+}
+
 // ── 目錄頁的書籤區 ──
 function renderBookmarksList(target, ctx){
   const list=target||document.getElementById('tocItems');
@@ -8355,7 +8729,7 @@ function changeHlColor(cls){
     const h = c.highlights.find(h=>String(h.id)===String(editingHlId));
     if(h) h.cls = cls;
   }
-  persist();
+  persist(); if(n) hlChanged(n);
   showToast('畫線顏色已更新');
   hideHlEditMenu();
 }
@@ -8370,7 +8744,7 @@ function deleteHighlight(){
   if(c && c.highlights){
     c.highlights = c.highlights.filter(h=>String(h.id)!==String(hlId));
   }
-  persist();
+  persist(); if(n) hlChanged(n);
   showToast('畫線已移除');
   hideHlEditMenu();
 }
@@ -8396,7 +8770,9 @@ async function init(){
   } else {
     const h=document.getElementById('shelfEmptyHint'); if(h) h.textContent='書架還是空的，書籍由管理者在後台新增';
   }
+  try{ loadNotesCache(); convertLegacyNotes(); }catch(e){ console.error('留言轉換失敗',e); }
   try{renderShelf();}catch(e){console.error("shelf error:",e);}
+  if(APP_MODE==='front') await loadPresetConfig(); // 網站資料夾裡有 config.json 的話，朋友不用邀請連結
   try{initFirebase();}catch(e){console.error("firebase init error:",e);}
   try{initBatchUpload();}catch(e){console.error("batch init error:",e);}
   // 舊資料的內嵌圖片搬到外存：等畫面閒下來再做，不跟首次載入搶資源
