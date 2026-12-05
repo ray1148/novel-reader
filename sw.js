@@ -4,7 +4,7 @@
 //  - 後台頁面（admin / admin.html）：網路優先，連不上才用快取。後台不求秒開，但一定要拿到最新版，
 //    避免被舊的快取（例如舊版的跳轉頁）卡住，結果開出來是前台畫面。
 // 只處理同網域的 GET 請求，Firebase / Anthropic / Google 等外部連線一律不碰。
-const CACHE = 'novel-reader-shell-v3';
+const CACHE = 'novel-reader-shell-v5';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {
@@ -25,7 +25,8 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  const isAdmin = /(^|\/)admin(\.html)?\/?$/i.test(url.pathname);
+  let seg=''; try{ seg=decodeURIComponent(url.pathname.replace(/\/+$/,'').split('/').pop()||''); }catch(e){}
+  const isAdmin = /^admin(?![a-z0-9])/i.test(seg);
 
   if (isAdmin) {
     // 後台：網路優先
