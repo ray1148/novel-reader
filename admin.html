@@ -300,7 +300,7 @@ body.mode-admin #btnSettings{display:none} /* 後台的設定入口在導覽列�
 .sec-chip{white-space:nowrap}
 body.mode-admin .admin-bar .btn-g,body.mode-admin .admin-bar .btn-ghost{color:#f0e0b0}
 .admin-tag{font-size:13px;font-weight:700;color:var(--gold);white-space:nowrap;margin-right:4px}
-#modeStamp{position:fixed;right:8px;bottom:6px;font-size:10px;color:var(--ink-3);opacity:.7;z-index:60;pointer-events:none;background:var(--paper);padding:1px 6px;border-radius:8px;border:1px solid var(--paper-3)}
+#modeStamp{position:fixed;right:8px;bottom:6px;font-size:10px;color:var(--ink-3);opacity:.7;z-index:60;cursor:pointer;background:var(--paper);padding:1px 6px;border-radius:8px;border:1px solid var(--paper-3)}
 .reader-gate{position:fixed;inset:0;z-index:99990;background:var(--paper);display:none;align-items:center;justify-content:center;padding:20px;overflow:auto}
 .gate-card{width:min(420px,100%);display:flex;flex-direction:column;gap:12px}
 .gate-title{font-size:20px;font-weight:700;text-align:center}
@@ -970,7 +970,7 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
 
     <div class="settings-section" data-sec="data">
       <div class="settings-title">資料管理</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn-g btn-sm" onclick="uploadMySocialData(false)">⬆ 上傳本機的留言與畫線</button><span style="font-size:12px;color:var(--ink-3)">把以前存在這台裝置上的留言轉成共享留言上傳，畫線則上傳到你自己的雲端區塊</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn-g btn-sm" onclick="uploadMySocialData(false)">⬆ 上傳本機的留言與畫線</button><button class="btn-g btn-sm" onclick="confirmForceUpdate()">🔄 更新到最新版</button><span style="font-size:12px;color:var(--ink-3)">把以前存在這台裝置上的留言轉成共享留言上傳，畫線則上傳到你自己的雲端區塊</span></div>
       <div style="font-size:13px;color:var(--ink-2)">目前儲存 <strong id="storageNovelCount">0</strong> 本小說，<strong id="storageSize">—</strong></div>
       <div style="font-size:12px;color:var(--ink-3);margin-top:4px" id="storageRemain">—</div>
       <div style="height:6px;border-radius:4px;background:var(--paper-2);overflow:hidden;margin-top:6px">
@@ -996,6 +996,7 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn-g btn-sm" onclick="readerRefreshLibrary()">🔄 重新整理書庫</button>
         <button class="btn-g btn-sm" onclick="uploadMySocialData(false)" title="把這台裝置上以前寫的留言、畫的線上傳到雲端">⬆ 上傳我的留言與畫線</button>
+        <button class="btn-g btn-sm" onclick="confirmForceUpdate()" title="清掉離線快取，重新載入最新版（書和留言都不會刪）">🔄 更新到最新版</button>
         <button class="btn-g btn-sm" onclick="readerLogout()">登出</button>
       </div>
     </div>
@@ -1337,12 +1338,14 @@ const APP_MODE = (()=>{
   let seg=''; try{ seg=decodeURIComponent(location.pathname.replace(/\/+$/,'').split('/').pop()||''); }catch(e){ seg=location.pathname; }
   return /^admin(?![a-z0-9])/i.test(seg) ? 'admin' : 'front';
 })();
-const BUILD_ID='2026-11-24.12'; // 每次改版會變；畫面右下角會顯示，用來確認瀏覽器載入的是不是最新版
+const BUILD_ID='2026-11-24.13'; // 每次改版會變；畫面右下角會顯示，用來確認瀏覽器載入的是不是最新版
 document.body.classList.add('mode-'+APP_MODE); // 前台隱藏 .admin-only 的管理功能（見 CSS）
 (function modeStamp(){
   const d=document.createElement('div');
   d.id='modeStamp';
   d.textContent=(APP_MODE==='admin'?'🔧 後台':'📖 前台')+' · '+BUILD_ID;
+  d.title='點一下：檢查並更新到最新版';
+  d.onclick=()=>confirmForceUpdate();
   document.body.appendChild(d);
 })();
 // 前台只能閱讀／畫線／留言／排行／回報；新增上傳、編輯、刪除這些寫資料的管理功能只在後台。
@@ -5791,6 +5794,31 @@ async function uploadMySocialData(silent){
   }
 }
 
+
+// ══ 更新到最新版 ══
+// 網頁會把自己存在手機／瀏覽器的離線快取裡（開啟比較快），有新版時是「這次先開舊的、背景下載新的、
+// 下次才換成新的」，所以常常要開兩次才會是新版。這裡提供兩個東西：
+//  1) 偵測到新版時，跳出「立即更新」的提示；
+//  2) 「更新到最新版」按鈕（或點右下角的版本標記）：清掉離線快取並重新載入。
+//     只清「程式的快取」，不會動你的書、留言、畫線、登入狀態。
+function showUpdateBanner(){
+  if(document.getElementById('updateBanner')) return;
+  const b=document.createElement('div'); b.className='stale-banner'; b.id='updateBanner';
+  b.innerHTML='<span style="flex:1">🔄 有新版本了，更新後就會是最新的功能（書和留言不會受影響）</span>';
+  const btn=document.createElement('button'); btn.className='btn-g btn-sm'; btn.textContent='立即更新'; btn.style.cssText='background:var(--gold);color:#fff;border-color:var(--gold)'; btn.onclick=()=>location.reload();
+  const x=document.createElement('button'); x.className='btn-ghost btn-sm'; x.textContent='稍後'; x.style.color='#fff'; x.onclick=()=>b.remove();
+  b.appendChild(btn); b.appendChild(x); document.body.appendChild(b);
+}
+function confirmForceUpdate(){
+  showConfirm('現在這個頁面是版本 '+BUILD_ID+'。要清掉離線快取、重新載入最新版嗎？（你的書、留言、畫線和登入狀態都不會刪除）',forceUpdateApp,null,'立即更新');
+}
+async function forceUpdateApp(){
+  showToast('更新中…');
+  try{ const regs=await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r=>r.unregister())); }catch(e){}
+  try{ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); }catch(e){}
+  setTimeout(()=>location.reload(),300);
+}
+
 // ══ Novel tags ══
 const PRESET_TAGS=["冒險","動作","奇幻","科幻","懸疑","恐怖","愛情","校園","日常","搞笑","戰爭","武俠","都市","穿越","治癒","悲劇","歷史","靈異"];
 let tagState={add:[],edit:[]};
@@ -8857,7 +8885,7 @@ if('serviceWorker' in navigator){
   window.addEventListener('load',()=>{ navigator.serviceWorker.register('sw.js').catch(e=>console.warn('SW 註冊失敗',e)); });
   // 網頁改成「先秒開舊版、背景檢查新版」，有新版本時通知一下，重新整理就會用新版
   navigator.serviceWorker.addEventListener('message',e=>{
-    if(e.data && e.data.type==='nr-updated' && typeof showToast==='function') showToast('🔄 有新版本了，重新整理頁面即可更新',9000);
+    if(e.data && e.data.type==='nr-updated') showUpdateBanner();
   });
 }
 </script>
