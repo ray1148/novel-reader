@@ -31,6 +31,7 @@ body.theme-dark{
 }
 body.theme-dark header{background:#0e0c0a;color:rgba(255,255,255,.9)}
 body.theme-dark .hbtn{color:rgba(255,255,255,.85);border-color:rgba(255,255,255,.25)}
+body.theme-dark header,body.theme-dark .htitle{color:rgba(255,255,255,.92)}
 body.theme-dark .hbtn.active{color:#fff}
 body.theme-dark .ai-panel{background:#1e1a14;border-color:var(--paper-3)}
 body.theme-dark .modal{background:#1e1a14}
@@ -43,10 +44,14 @@ body.theme-sepia{
   --paper:#f5ecd7;--paper-2:#ede0c4;--paper-3:#ddd0b0;
   --gold:#9a6a20;--gold-bg:#f0e0b0;
 }
-body{background:var(--paper);color:var(--ink);height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+/* iPhone 加到主畫面的 App：狀態列（時間、電量）會蓋在網頁最上面，下面還有橫條（Home Indicator）。
+   以前沒有避開這兩塊「安全區」，結果標題列和設定按鈕被蓋在狀態列底下、按不到，
+   底部又多出一塊空白（100dvh 在這種模式下會比螢幕矮）。這裡讓 body 直接撐滿整個螢幕，
+   再把標題列、底部列各自往內縮開安全區。 */
+body{background:var(--paper);color:var(--ink);position:fixed;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;overflow:hidden;padding-bottom:env(safe-area-inset-bottom,0px)}
 
 /* Header */
-header{display:flex;align-items:center;gap:8px;padding:0 14px;height:52px;background:var(--ink);color:var(--paper);flex-shrink:0;z-index:100}
+header{display:flex;align-items:center;gap:8px;padding:env(safe-area-inset-top,0px) 14px 0;height:calc(52px + env(safe-area-inset-top,0px));background:var(--ink);color:var(--paper);flex-shrink:0;z-index:100}
 .htitle{font-size:15px;font-weight:500;letter-spacing:.05em;flex:1;cursor:pointer}
 .hbtn{background:none;border:1px solid rgba(255,255,255,.25);color:var(--paper);font-size:13px;padding:5px 10px;border-radius:var(--radius);cursor:pointer;display:flex;align-items:center;gap:5px;white-space:nowrap}
 .hbtn:hover{background:rgba(255,255,255,.1)}
@@ -85,7 +90,7 @@ header{display:flex;align-items:center;gap:8px;padding:0 14px;height:52px;backgr
 
 /* ── Novel View (TOC + Reader) ── */
 /* Novel reading overlay UI - hidden by default, shown on tap */
-.novel-header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(20,18,14,.92);backdrop-filter:blur(8px);color:rgba(255,255,255,.85);flex-shrink:0;position:fixed;top:0;left:0;right:0;z-index:80;transition:transform .28s ease,opacity .28s ease}
+.novel-header{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;background:rgba(20,18,14,.92);backdrop-filter:blur(8px);color:rgba(255,255,255,.85);flex-shrink:0;position:fixed;top:0;left:0;right:0;z-index:80;transition:transform .28s ease,opacity .28s ease}
 .novel-header.ui-hidden{transform:translateY(-110%);opacity:0;pointer-events:none}
 .novel-header .back-btn{color:rgba(255,255,255,.8)}
 .novel-header .back-btn:hover{background:rgba(255,255,255,.15)}
@@ -94,6 +99,7 @@ header{display:flex;align-items:center;gap:8px;padding:0 14px;height:52px;backgr
 /* Bottom bar: TOC + prev/next */
 .reading-bottom-bar{
   position:fixed;bottom:0;left:0;right:0;z-index:80;
+  padding-bottom:env(safe-area-inset-bottom,0px);
   background:#1a1814;
   display:flex;flex-direction:column;
   transition:transform .28s ease,opacity .28s ease;
@@ -160,7 +166,7 @@ header{display:flex;align-items:center;gap:8px;padding:0 14px;height:52px;backgr
 .novel-body{flex:1;display:flex;overflow:hidden;position:relative}
 
 /* TOC sidebar */
-.toc-sidebar{width:260px;border-right:none;display:flex;flex-direction:column;flex-shrink:0;background:var(--paper);position:fixed;top:0;bottom:0;left:0;z-index:90;box-shadow:4px 0 24px rgba(0,0,0,.15);transform:translateX(-100%);transition:transform .25s}
+.toc-sidebar{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);width:260px;border-right:none;display:flex;flex-direction:column;flex-shrink:0;background:var(--paper);position:fixed;top:0;bottom:0;left:0;z-index:90;box-shadow:4px 0 24px rgba(0,0,0,.15);transform:translateX(-100%);transition:transform .25s}
 .toc-sidebar.show{transform:translateX(0)}
 .toc-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:89}
 .toc-overlay.show{display:block}
@@ -300,7 +306,8 @@ body.mode-admin #btnSettings{display:none} /* 後台的設定入口在導覽列�
 .sec-chip{white-space:nowrap}
 body.mode-admin .admin-bar .btn-g,body.mode-admin .admin-bar .btn-ghost{color:#f0e0b0}
 .admin-tag{font-size:13px;font-weight:700;color:var(--gold);white-space:nowrap;margin-right:4px}
-#modeStamp{position:fixed;right:8px;bottom:6px;font-size:10px;color:var(--ink-3);opacity:.7;z-index:60;cursor:pointer;background:var(--paper);padding:1px 6px;border-radius:8px;border:1px solid var(--paper-3)}
+body.mode-front #modeStamp{display:none}
+#modeStamp{position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:10px;color:var(--ink-3);opacity:.7;z-index:60;cursor:pointer;background:var(--paper);padding:1px 6px;border-radius:8px;border:1px solid var(--paper-3)}
 .reader-gate{position:fixed;inset:0;z-index:99990;background:var(--paper);display:none;align-items:center;justify-content:center;padding:20px;overflow:auto}
 .gate-card{width:min(420px,100%);display:flex;flex-direction:column;gap:12px}
 .gate-title{font-size:20px;font-weight:700;text-align:center}
@@ -320,7 +327,7 @@ body.mode-front .admin-only{display:none!important}
 .report-chip{display:inline-block;font-size:11px;padding:1px 8px;border-radius:10px;background:rgba(229,57,53,.12);color:var(--red);font-weight:600}
 .report-chip.done{background:rgba(39,174,96,.12);color:var(--green)}
 .report-chip.pos{background:var(--paper-2);color:var(--ink-2);font-weight:400}
-.stale-banner{position:fixed;left:12px;right:12px;bottom:14px;z-index:99997;background:#1a1814;color:#fff;border:1px solid var(--gold);border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;font-size:13px;line-height:1.5;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.stale-banner{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:99997;background:#1a1814;color:#fff;border:1px solid var(--gold);border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;font-size:13px;line-height:1.5;box-shadow:0 6px 24px rgba(0,0,0,.35)}
 .settings-title{font-size:13px;font-weight:600;color:var(--ink-2);text-transform:uppercase;letter-spacing:.08em;padding-bottom:6px;border-bottom:1px solid var(--paper-3)}
 .setting-row{display:flex;align-items:center;gap:12px;padding:4px 0}
 .setting-row label{font-size:14px;color:var(--ink);flex:1}
@@ -502,6 +509,7 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
     <div class="shelf-header">
       <span>我的書架</span>
       <div style="display:flex;gap:8px">
+        <button class="btn-g btn-sm front-only" onclick="goSettings()">⚙ 設定</button>
         <button class="btn-g btn-sm" onclick="goRank()">🏆 排行榜</button>
         <button class="btn-g btn-sm admin-only" onclick="document.getElementById('folderInput').click()" title="選一個資料夾：資料夾名稱＝書名，.txt＝章節，圖片會依文章裡寫的檔名插入">📁 匯入資料夾</button>
         <input type="file" id="folderInput" webkitdirectory multiple style="display:none">
@@ -970,6 +978,10 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
 
     <div class="settings-section" data-sec="data">
       <div class="settings-title">資料管理</div>
+      <div style="font-size:12px;font-weight:600;color:var(--ink-2)">🛟 本機備份（書架不見或被覆蓋時，可以在這裡還原）</div>
+      <div id="snapshotBox" style="font-size:12px;line-height:2"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn-g btn-sm" onclick="diagnoseStorage()">🔎 檢查這個頁面存了什麼資料</button><span style="font-size:12px;color:var(--ink-3)">書架不見時，用來確認資料是不是存在別的網址／檔案</span></div>
+      <pre id="diagBox" style="display:none;font-size:11px;line-height:1.6;background:var(--paper-2);padding:10px;border-radius:var(--radius);white-space:pre-wrap;word-break:break-all"></pre>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn-g btn-sm" onclick="uploadMySocialData(false)">⬆ 上傳本機的留言與畫線</button><button class="btn-g btn-sm" onclick="confirmForceUpdate()">🔄 更新到最新版</button><span style="font-size:12px;color:var(--ink-3)">把以前存在這台裝置上的留言轉成共享留言上傳，畫線則上傳到你自己的雲端區塊</span></div>
       <div style="font-size:13px;color:var(--ink-2)">目前儲存 <strong id="storageNovelCount">0</strong> 本小說，<strong id="storageSize">—</strong></div>
       <div style="font-size:12px;color:var(--ink-3);margin-top:4px" id="storageRemain">—</div>
@@ -993,6 +1005,7 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
     <div class="settings-section front-only" id="readerAccountSection">
       <div class="settings-title">👤 我的帳號</div>
       <div style="font-size:13px;line-height:1.7;color:var(--ink-2)" id="readerAccountInfo">尚未登入</div>
+      <div style="font-size:11px;color:var(--ink-3)" id="frontVerInfo"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn-g btn-sm" onclick="readerRefreshLibrary()">🔄 重新整理書庫</button>
         <button class="btn-g btn-sm" onclick="uploadMySocialData(false)" title="把這台裝置上以前寫的留言、畫的線上傳到雲端">⬆ 上傳我的留言與畫線</button>
@@ -1338,13 +1351,14 @@ const APP_MODE = (()=>{
   let seg=''; try{ seg=decodeURIComponent(location.pathname.replace(/\/+$/,'').split('/').pop()||''); }catch(e){ seg=location.pathname; }
   return /^admin(?![a-z0-9])/i.test(seg) ? 'admin' : 'front';
 })();
-const BUILD_ID='2026-11-24.13'; // 每次改版會變；畫面右下角會顯示，用來確認瀏覽器載入的是不是最新版
+const BUILD_ID='2026-11-24.16'; // 每次改版會變；畫面右下角會顯示，用來確認瀏覽器載入的是不是最新版
 document.body.classList.add('mode-'+APP_MODE); // 前台隱藏 .admin-only 的管理功能（見 CSS）
 (function modeStamp(){
   const d=document.createElement('div');
   d.id='modeStamp';
   d.textContent=(APP_MODE==='admin'?'🔧 後台':'📖 前台')+' · '+BUILD_ID;
   d.title='點一下：檢查並更新到最新版';
+  setTimeout(()=>{ const v=document.getElementById('frontVerInfo'); if(v) v.textContent='程式版本：'+BUILD_ID; },0);
   d.onclick=()=>confirmForceUpdate();
   document.body.appendChild(d);
 })();
@@ -5208,6 +5222,8 @@ async function syncLibraryFromCloud(){
         L.chapters.forEach(c=>{ if(c.content!=null){ c.content=null; c.origin=''; c.origContent=''; c.origOrigin=''; } c._lh=''; });
       }
       L._contentRev=m.contentRev;
+      // 以前就存在這台裝置上的章節（有內容、不是從雲端抓來的），雲端目錄沒有也不要丟掉，接在最後面
+      { const idxIds=new Set(m.chapterIndex.map(e=>e.id)); L.chapters.push(...Array.from(have.values()).filter(c=>!idxIds.has(c.id) && c.content!=null && c._lh===undefined)); }
       invalidateChapterOrder(L);
     } else if(Array.isArray(m.chapterOrder) && m.chapterOrder.length){
       // 舊版後台上傳的書（還沒有「章節目錄」）：改用章節清單的 id，並向雲端問一次每章的標題。
@@ -5238,7 +5254,12 @@ async function syncLibraryFromCloud(){
     out.push(L);
   }
   // 管理者在自己的前台：保留本機有、雲端沒有的書；讀者：完全以雲端為準
+  // 絕對不要因為「雲端沒有」就把這台裝置上有內容的資料弄不見：
+  //  • 管理者：本機有、雲端沒有的書全部保留
+  //  • 讀者：只移除「從雲端抓來、現在雲端已經沒有」的書；以前就存在這台裝置上、有內容的書也保留
   if(isOwnerSession()) novels.forEach(n=>{ if(!out.includes(n)) out.push(n); });
+  else novels.forEach(n=>{ if(!out.includes(n) && n.chapters.some(c=>c.content!=null && c._lh===undefined)) out.push(n); });
+  await snapshotLibrary('novels_snapshot_pre'); // 改動書庫之前，先把現在的整份另存一份
   novels=out;
   persist();
   try{ renderShelf(); }catch(e){}
@@ -5510,6 +5531,7 @@ function showAdminSec(k){
   tabs.appendChild(rd);
   if(k==='readers'){ try{ renderReaderAdmin(); }catch(e){} }
   if(k==='audit'){ try{ renderAudit(); }catch(e){} }
+  if(k==='data'){ try{ renderSnapshotButtons(); }catch(e){} }
 }
 
 
@@ -5817,6 +5839,81 @@ async function forceUpdateApp(){
   try{ const regs=await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r=>r.unregister())); }catch(e){}
   try{ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); }catch(e){}
   setTimeout(()=>location.reload(),300);
+}
+
+
+// ══ 本機備份（防止書架被覆蓋或清空）══
+// 在「從雲端還原」「對書庫」「清除全部」這些會大幅改動書架的動作之前，會先把整份書架另存一份
+// （novels_snapshot_pre）；另外每天自動存一份（novels_snapshot），並保留前一天的（_prev）。
+// 都存在這個網址自己的瀏覽器資料庫裡，後台「資料」分頁可以還原。
+async function snapshotLibrary(key){
+  if(!novels.length) return false;
+  try{
+    const ok=await idbSet(key,{at:Date.now(), count:novels.length, chapters:novels.reduce((a,n)=>a+(n.chapters||[]).length,0), novels});
+    return !!ok;
+  }catch(e){ return false; }
+}
+async function dailySnapshot(){
+  try{
+    const last=+localStorage.getItem('nr3_snap_at')||0;
+    if(Date.now()-last<86400000 || !novels.length) return;
+    const old=await idbGet('novels_snapshot');
+    if(old) await idbSet('novels_snapshot_prev',old);
+    if(await snapshotLibrary('novels_snapshot')) localStorage.setItem('nr3_snap_at',String(Date.now()));
+  }catch(e){ console.warn('每日備份失敗',e); }
+}
+async function renderSnapshotButtons(){
+  const box=document.getElementById('snapshotBox'); if(!box) return;
+  box.innerHTML='';
+  for(const [k,label] of [['novels_snapshot_pre','上次還原／清除前的書架'],['novels_snapshot','每日自動備份'],['novels_snapshot_prev','前一份每日備份']]){
+    let snap=null; try{ snap=await idbGet(k); }catch(e){}
+    if(!snap||!snap.novels) continue;
+    const row=document.createElement('div'); row.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+    const t=document.createElement('span'); t.style.flex='1'; t.textContent=`${label}：${new Date(snap.at).toLocaleString('zh-TW')}（${snap.count} 本、${snap.chapters} 章）`;
+    const b=document.createElement('button'); b.className='btn-g btn-sm'; b.textContent='還原'; b.onclick=()=>restoreSnapshot(k);
+    row.appendChild(t); row.appendChild(b); box.appendChild(row);
+  }
+  if(!box.children.length){ box.style.color='var(--ink-3)'; box.textContent='目前還沒有本機備份（打開網頁約 20 秒後會自動做第一份）'; }
+}
+async function restoreSnapshot(k){
+  const snap=await idbGet(k); if(!snap||!snap.novels){ showToast('找不到這份備份'); return; }
+  showConfirm(`要把本機書架還原成 ${new Date(snap.at).toLocaleString('zh-TW')} 的備份（${snap.count} 本、${snap.chapters} 章）嗎？目前的書架會先另存一份，之後也能還原回來。`, async()=>{
+    await snapshotLibrary('novels_snapshot_pre');
+    novels=snap.novels; ensureIds(); persist(); flushPersist();
+    try{ renderShelf(); updateStorageInfo(); }catch(e){}
+    renderSnapshotButtons();
+    adminDataChanged();
+    showToast('✅ 已還原本機備份',5000);
+  }, null, '還原');
+}
+
+
+// 書架不見時的診斷：瀏覽器是依「網址」分開存資料的（雙擊檔案開啟、localhost、GitHub 網站，各是不同的地方；
+// 有些瀏覽器連「不同資料夾的同一個檔案」都算不同的地方）。這裡列出「這個頁面」實際存了什麼。
+async function diagnoseStorage(){
+  const box=document.getElementById('diagBox'); box.style.display='block'; box.textContent='檢查中…';
+  const L=[];
+  L.push('目前網址：'+location.href.split('#')[0]);
+  L.push('網站來源：'+location.origin+'（資料是跟著這個來源存的）');
+  L.push('瀏覽器：'+navigator.userAgent.replace(/\s+/g,' ').slice(0,90));
+  L.push('');
+  L.push('記憶體中的書架：'+novels.length+' 本、'+novels.reduce((a,n)=>a+(n.chapters||[]).length,0)+' 章');
+  try{
+    const rec=await idbGet('novels');
+    L.push('瀏覽器資料庫(novels)：'+(Array.isArray(rec)?(rec.length+' 本、'+rec.reduce((a,n)=>a+(n.chapters||[]).length,0)+' 章'):'沒有紀錄'));
+  }catch(e){ L.push('瀏覽器資料庫：讀取失敗 '+e.message); }
+  for(const [k,label] of [['novels_snapshot_pre','改動前備份'],['novels_snapshot','每日備份'],['novels_snapshot_prev','前一份每日備份']]){
+    try{ const sn=await idbGet(k); L.push(label+'：'+(sn&&sn.novels?(new Date(sn.at).toLocaleString('zh-TW')+'，'+sn.count+' 本、'+sn.chapters+' 章'):'沒有')); }catch(e){ L.push(label+'：讀取失敗'); }
+  }
+  const legacy=localStorage.getItem('nr3');
+  L.push('舊版本機存檔(nr3)：'+(legacy?(Math.round(legacy.length/1024)+' KB'):'沒有'));
+  try{ const sm=loadSyncMeta(); L.push('曾經同步過的書：'+Object.keys((sm&&sm.novels)||{}).length+' 本（有數字代表這個網址以前備份過）'); }catch(e){}
+  L.push('待從雲端刪除的書：'+(JSON.parse(localStorage.getItem('nr3_deleted_novels')||'[]').length)+' 本、章節 '+(JSON.parse(localStorage.getItem('nr3_deleted_chapters')||'[]').length)+' 個');
+  L.push('雲端登入：'+(fbUser?'已登入':'未登入'));
+  try{
+    if(indexedDB.databases){ const dbs=await indexedDB.databases(); L.push('這個來源的資料庫：'+dbs.map(d=>d.name).join('、')); }
+  }catch(e){}
+  box.textContent=L.join('\n');
 }
 
 // ══ Novel tags ══
@@ -6759,7 +6856,7 @@ function updateStorageInfo(){
     }
   }catch(e){}
 }
-function clearAll(){showConfirm("確定清除所有小說資料？此操作不可復原！",()=>{idbDelete('novels');localStorage.removeItem("nr3");novels=[];renderShelf();updateStorageInfo();nrBroadcast('data-changed');showToast("已清除所有資料");});}
+function clearAll(){showConfirm("確定清除所有小說資料？（清除前會先另存一份本機備份，可以在「資料」分頁還原）",async()=>{await snapshotLibrary('novels_snapshot_pre');idbDelete('novels');localStorage.removeItem("nr3");novels=[];renderShelf();updateStorageInfo();nrBroadcast('data-changed');showToast("已清除所有資料");});}
 
 // ══ Firebase Sync ══
 let fbApp=null, fbUser=null;
@@ -7242,6 +7339,8 @@ let lastCloudVerifyAt=0;
 async function fbBackup(auto){
   if(APP_MODE==='front') return false; // 前台只讀取雲端，書的內容只有後台能上傳
   if(!fbUser || !fsProjectId){ if(!auto) showToast('請先輸入密碼連線'); return false; }
+  // 本機書架是空的就不備份：否則會把「沒有書」當成最新狀態寫到雲端，朋友的書庫也會跟著變空
+  if(!novels.length){ if(!auto) showToast('本機書架是空的，為了避免把雲端清空，已停止備份。要救回請用「從雲端還原」，或到「資料」分頁還原本機備份。',8000); return false; }
   // 後台打開之後，前台可能又改了資料（讀進度、編輯…）；備份前先重新讀一次本機資料，才不會傳舊的
   if(APP_MODE==='admin'){ try{ const d=await idbGet('novels'); if(Array.isArray(d)) novels=d; }catch(e){} }
   const qUntil=+localStorage.getItem('nr3_quota_until')||0;
@@ -7810,6 +7909,13 @@ async function _doRestore(){
 
     // 2a. 並行讀取所有小說的 meta（最多同時 6 筆）
     const novelRefs = useIdFormat ? meta.novelIds : Array.from({length: novelCount}, (_,i)=>i);
+    if(!novelRefs.length && novels.length){
+      // 雲端是空的、本機有書：直接用雲端覆蓋會把本機整個清空，這種情況一律停止
+      overlay.style.display='none';
+      setFbStatus('雲端目前沒有任何書，已取消還原（避免把本機清空）', true);
+      showToast('雲端目前沒有任何書，已取消還原，本機資料沒有動。',7000);
+      return;
+    }
     const novelMetas = await pMap(novelRefs, async (ref)=>{
       const path = useIdFormat ? `users/${uid}/novels/n_${ref}` : `users/${uid}/novels/n${ref}`;
       const nDoc = await fsRestGet(path);
@@ -8004,6 +8110,12 @@ async function _doRestore(){
       });
     });
 
+    if(!restoredNovels.length && novels.length){
+      overlay.style.display='none';
+      showToast('雲端讀回來的書是 0 本，已取消還原（避免把本機清空）。',7000);
+      return;
+    }
+    await snapshotLibrary('novels_snapshot_pre'); // 用雲端覆蓋本機之前，先把現在的整份另存一份
     novels = restoredNovels;
     ensureIds(); // 保底：萬一某些欄位仍缺 id，統一補齊
     persist();
@@ -8799,6 +8911,7 @@ async function init(){
     const h=document.getElementById('shelfEmptyHint'); if(h) h.textContent='書架還是空的，書籍由管理者在後台新增';
   }
   try{ loadNotesCache(); convertLegacyNotes(); }catch(e){ console.error('留言轉換失敗',e); }
+  setTimeout(()=>(window.requestIdleCallback||(f=>f()))(()=>dailySnapshot()),20000);
   try{renderShelf();}catch(e){console.error("shelf error:",e);}
   if(APP_MODE==='front') await loadPresetConfig(); // 網站資料夾裡有 config.json 的話，朋友不用邀請連結
   try{initFirebase();}catch(e){console.error("firebase init error:",e);}
