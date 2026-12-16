@@ -982,7 +982,7 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
       <div id="snapshotBox" style="font-size:12px;line-height:2"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn-g btn-sm" onclick="diagnoseStorage()">🔎 檢查這個頁面存了什麼資料</button><span style="font-size:12px;color:var(--ink-3)">書架不見時，用來確認資料是不是存在別的網址／檔案</span></div>
       <pre id="diagBox" style="display:none;font-size:11px;line-height:1.6;background:var(--paper-2);padding:10px;border-radius:var(--radius);white-space:pre-wrap;word-break:break-all"></pre>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn-g btn-sm" onclick="uploadMySocialData(false)">⬆ 上傳本機的留言與畫線</button><button class="btn-g btn-sm" onclick="confirmForceUpdate()">🔄 更新到最新版</button><span style="font-size:12px;color:var(--ink-3)">把以前存在這台裝置上的留言轉成共享留言上傳，畫線則上傳到你自己的雲端區塊</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn-g btn-sm" onclick="uploadMySocialData(false)">⬆ 上傳本機的留言與畫線</button><button class="btn-g btn-sm" onclick="repairAndUploadNotes()">🔧 修復並重新上傳留言</button><button class="btn-g btn-sm" onclick="diagnoseNotes()">🔎 留言診斷</button><button class="btn-g btn-sm" onclick="confirmForceUpdate()">🔄 更新到最新版</button><span style="font-size:12px;color:var(--ink-3)">把以前存在這台裝置上的留言轉成共享留言上傳，畫線則上傳到你自己的雲端區塊</span></div>
       <div style="font-size:13px;color:var(--ink-2)">目前儲存 <strong id="storageNovelCount">0</strong> 本小說，<strong id="storageSize">—</strong></div>
       <div style="font-size:12px;color:var(--ink-3);margin-top:4px" id="storageRemain">—</div>
       <div style="height:6px;border-radius:4px;background:var(--paper-2);overflow:hidden;margin-top:6px">
@@ -1009,6 +1009,8 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn-g btn-sm" onclick="readerRefreshLibrary()">🔄 重新整理書庫</button>
         <button class="btn-g btn-sm" onclick="uploadMySocialData(false)" title="把這台裝置上以前寫的留言、畫的線上傳到雲端">⬆ 上傳我的留言與畫線</button>
+        <button class="btn-g btn-sm" onclick="repairAndUploadNotes()" title="把對不到章節的留言對回現在的章節，並重新上傳">🔧 修復並重新上傳留言</button>
+        <button class="btn-g btn-sm" onclick="diagnoseNotes()" title="看本機有幾則留言、多少找不到章節或還沒上傳">🔎 留言診斷</button>
         <button class="btn-g btn-sm" onclick="confirmForceUpdate()" title="清掉離線快取，重新載入最新版（書和留言都不會刪）">🔄 更新到最新版</button>
         <button class="btn-g btn-sm" onclick="readerLogout()">登出</button>
       </div>
@@ -1351,7 +1353,7 @@ const APP_MODE = (()=>{
   let seg=''; try{ seg=decodeURIComponent(location.pathname.replace(/\/+$/,'').split('/').pop()||''); }catch(e){ seg=location.pathname; }
   return /^admin(?![a-z0-9])/i.test(seg) ? 'admin' : 'front';
 })();
-const BUILD_ID='2026-11-24.16'; // 每次改版會變；畫面右下角會顯示，用來確認瀏覽器載入的是不是最新版
+const BUILD_ID='2026-11-24.17'; // 每次改版會變；畫面右下角會顯示，用來確認瀏覽器載入的是不是最新版
 document.body.classList.add('mode-'+APP_MODE); // 前台隱藏 .admin-only 的管理功能（見 CSS）
 (function modeStamp(){
   const d=document.createElement('div');
@@ -5223,7 +5225,16 @@ async function syncLibraryFromCloud(){
       }
       L._contentRev=m.contentRev;
       // 以前就存在這台裝置上的章節（有內容、不是從雲端抓來的），雲端目錄沒有也不要丟掉，接在最後面
-      { const idxIds=new Set(m.chapterIndex.map(e=>e.id)); L.chapters.push(...Array.from(have.values()).filter(c=>!idxIds.has(c.id) && c.content!=null && c._lh===undefined)); }
+      { const idxIds=new Set(m.chapterIndex.map(e=>e.id));
+        const byT=new Map(L.chapters.map(c=>[(c.title||'').trim(),c]));
+        Array.from(have.values()).filter(c=>!idxIds.has(c.id) && c.content!=null && c._lh===undefined).forEach(c=>{
+          const t=byT.get((c.title||'').trim());
+          if(t){ // 同一章，只是舊版在這台裝置上產生了不同的 id：畫線、進度併到雲端那一章，不要顯示成重複的兩章
+            const ex=t.highlights||(t.highlights=[]);
+            (c.highlights||[]).forEach(h=>{ if(!ex.some(x=>String(x.id)===String(h.id))) ex.push(h); });
+            if(typeof t.scrollPct!=='number' && typeof c.scrollPct==='number') t.scrollPct=c.scrollPct;
+          } else L.chapters.push(c);
+        }); }
       invalidateChapterOrder(L);
     } else if(Array.isArray(m.chapterOrder) && m.chapterOrder.length){
       // 舊版後台上傳的書（還沒有「章節目錄」）：改用章節清單的 id，並向雲端問一次每章的標題。
@@ -5611,7 +5622,7 @@ function convertLegacyNotes(){
   novels.forEach(n=>(n.chapters||[]).forEach(c=>(c.highlights||[]).forEach(h=>{
     if(h.note && String(h.note).trim() && !h.noteId){
       const t=h.noteAt||Date.now();
-      const nt={id:genId('nt'), novelId:n.id, chapId:c.id, uid:'', name:'', color:'', text:h.text||'', start:(typeof h.start==='number'?h.start:null), note:String(h.note).trim(), createdAt:t, updatedAt:t, unsynced:true};
+      const nt={id:genId('nt'), novelId:n.id, chapId:c.id, chapTitle:c.title||'', uid:'', name:'', color:'', text:h.text||'', start:(typeof h.start==='number'?h.start:null), note:String(h.note).trim(), createdAt:t, updatedAt:t, unsynced:true};
       (sharedNotes[n.id]||(sharedNotes[n.id]=[])).push(nt);
       h.noteId=nt.id; delete h.note; delete h.noteAt; changed++;
     }
@@ -5628,9 +5639,9 @@ async function flushPendingNotes(){
       if(!nt.unsynced) continue;
       if(!nt.uid){ nt.uid=me.uid; nt.name=me.name; nt.color=me.color; }
       if(nt.uid!==me.uid) continue;
-      const doc={...nt}; delete doc.unsynced;
+      const doc={...nt}; delete doc.unsynced; delete doc.upAt;
       await fsRestSet(`users/${cloudOwnerUid()}/notes/${nt.id}`, doc);
-      delete nt.unsynced; n++;
+      delete nt.unsynced; nt.upAt=Date.now(); n++;
     }
   }
   if(n) saveNotesCache();
@@ -5641,11 +5652,20 @@ async function fetchNovelNotes(ni){
   try{
     const docs=await fsQueryEq(`users/${cloudOwnerUid()}`,'notes','novelId',n.id);
     const cloud=docs.map(d=>fromFsDoc(d)).filter(x=>x&&x.id);
-    const pending=notesOf(n.id).filter(x=>x.unsynced);                 // 還沒上傳的留言留著
-    const ids=new Set(cloud.map(x=>x.id));
-    sharedNotes[n.id]=[...cloud, ...pending.filter(x=>!ids.has(x.id))];
+    // 以前這裡是「雲端有什麼就是什麼」：剛上傳完的留言，如果讀取比寫入早回來，就會從畫面上消失
+    // （而且兩分鐘內不會再讀，看起來就像「上傳成功後留言不見了」）。現在：
+    //  • 還沒上傳的留言保留；剛上傳（10 分鐘內）還沒出現在雲端的留言也保留
+    //  • 我自己的、以前沒有上傳紀錄、雲端又沒有的留言 → 當成沒傳成功，重新上傳
+    const me=fbUser&&fbUser.uid, now=Date.now(), ids=new Set(cloud.map(x=>x.id));
+    const mine=notesOf(n.id).filter(x=>!ids.has(x.id));
+    const keep=mine.filter(x=>x.unsynced || (x.upAt && now-x.upAt<600000));
+    const heal=mine.filter(x=>!x.unsynced && !x.upAt && x.uid===me);
+    heal.forEach(x=>{ x.unsynced=true; });
+    sharedNotes[n.id]=[...cloud, ...keep, ...heal];
+    repairNoteChapters(n);
     saveNotesCache();
     refreshNoteViews();
+    if(sharedNotes[n.id].some(x=>x.unsynced)) flushPendingNotes().catch(e=>console.warn(e));
   }catch(e){ console.warn('讀取留言失敗', e); }
 }
 function refreshNoteViews(){
@@ -5711,7 +5731,7 @@ async function saveNoteModal(){
   const me=myIdentity();
   let nt;
   if(ctx.mode==='new'){
-    nt={id:genId('nt'), novelId:n.id, chapId:c.id, uid:me.uid, name:me.name, color:me.color, text:ctx.draft.text, start:ctx.draft.start, note:text, createdAt:Date.now(), updatedAt:Date.now()};
+    nt={id:genId('nt'), novelId:n.id, chapId:c.id, chapTitle:c.title||'', uid:me.uid, name:me.name, color:me.color, text:ctx.draft.text, start:ctx.draft.start, note:text, createdAt:Date.now(), updatedAt:Date.now()};
   } else {
     nt=notesOf(n.id).find(x=>x.id===ctx.noteId); if(!nt) return;
     nt.note=text; nt.updatedAt=Date.now();
@@ -5722,7 +5742,7 @@ async function saveNoteModal(){
   const pane=document.getElementById('paneContent');
   if(pane){ pane.querySelectorAll(`mark.note-mark[data-note-id="${nt.id}"]`).forEach(m=>{ const p=m.parentNode; while(m.firstChild) p.insertBefore(m.firstChild,m); p.removeChild(m); p.normalize(); }); restoreNotes(pane); }
   try{
-    if(socialReady() && nt.uid){ const doc={...nt}; delete doc.unsynced; await fsRestSet(`users/${cloudOwnerUid()}/notes/${nt.id}`, doc); delete nt.unsynced; showToast('💬 留言已儲存並上傳'); }
+    if(socialReady() && nt.uid){ const doc={...nt}; delete doc.unsynced; delete doc.upAt; await fsRestSet(`users/${cloudOwnerUid()}/notes/${nt.id}`, doc); delete nt.unsynced; nt.upAt=Date.now(); showToast('💬 留言已儲存並上傳'); }
     else { nt.unsynced=true; showToast('💬 留言已存在這台裝置，登入雲端後會上傳',4500); }
   }catch(e){
     nt.unsynced=true; console.error(e);
@@ -5801,6 +5821,7 @@ async function uploadMySocialData(silent){
   if(!socialReady()){ if(!silent) showToast('請先登入雲端'); return; }
   try{
     const conv=convertLegacyNotes();
+    novels.forEach(n=>{ try{ repairNoteChapters(n); }catch(e){} });
     const notes=await flushPendingNotes();
     let hls=0;
     for(const n of novels){
@@ -5914,6 +5935,54 @@ async function diagnoseStorage(){
     if(indexedDB.databases){ const dbs=await indexedDB.databases(); L.push('這個來源的資料庫：'+dbs.map(d=>d.name).join('、')); }
   }catch(e){}
   box.textContent=L.join('\n');
+}
+
+
+// 留言對應不到章節的修復：舊版在不同裝置上，同一章可能有不同的 id，留言記的是舊 id，
+// 在現在的書裡找不到那一章，就從清單和內文上「消失」。這裡依「章節標題」（新留言有存；舊留言則從
+// 本機畫線找回原本的章節標題）對回現在的章節 id，並重新上傳修正後的留言。
+function repairNoteChapters(n){
+  const ids=new Set(n.chapters.map(c=>c.id));
+  const byTitle=new Map(); n.chapters.forEach(c=>{ if(c.title) byTitle.set(c.title.trim(),c); });
+  const kind=t=>/番外|外傳|外传|特別篇|特别篇|特典|Extra/i.test(t||'')?'x':'m';
+  const byNum=new Map();
+  n.chapters.forEach(c=>{ const k=extractChapNum(c.title||''); if(k!=null){ const key=(isSideStory(c)?'x':'m')+k; if(!byNum.has(key)) byNum.set(key,c); } });
+  let fixed=0;
+  (sharedNotes[n.id]||[]).forEach(nt=>{
+    if(ids.has(nt.chapId)) return;
+    let title=nt.chapTitle;
+    if(!title){ for(const c of n.chapters){ if((c.highlights||[]).some(h=>h.noteId===nt.id)){ title=c.title; break; } } }
+    if(!title) return;
+    let target=byTitle.get(title.trim());
+    if(!target){ const num=extractChapNum(title); if(num!=null) target=byNum.get(kind(title)+num); }
+    if(target && target.id!==nt.chapId){ nt.chapId=target.id; nt.chapTitle=target.title||''; nt.unsynced=true; fixed++; }
+  });
+  return fixed;
+}
+// 診斷：本機的留言有幾則、多少找不到章節、多少還沒上傳
+function diagnoseNotes(){
+  const L=[];
+  let total=0, orphan=0, unsynced=0;
+  novels.forEach(n=>{
+    const arr=notesOf(n.id); if(!arr.length) return;
+    const ids=new Set(n.chapters.map(c=>c.id));
+    const o=arr.filter(x=>!ids.has(x.chapId)).length, u=arr.filter(x=>x.unsynced).length;
+    total+=arr.length; orphan+=o; unsynced+=u;
+    L.push(`《${n.name}》${arr.length} 則${o?`，其中 ${o} 則找不到章節`:''}${u?`，${u} 則尚未上傳`:''}`);
+  });
+  Object.keys(sharedNotes).forEach(nid=>{ if(!novels.some(n=>n.id===nid) && sharedNotes[nid].length){ L.push(`（本機已經沒有的書 ${nid.slice(0,8)}…）${sharedNotes[nid].length} 則`); total+=sharedNotes[nid].length; } });
+  const text=`留言診斷：共 ${total} 則、找不到章節 ${orphan} 則、尚未上傳 ${unsynced} 則\n`+(L.join('\n')||'（本機沒有留言）');
+  showToast(`留言：共 ${total} 則，找不到章節 ${orphan}，尚未上傳 ${unsynced}`,7000);
+  console.log(text);
+  return text;
+}
+async function repairAndUploadNotes(){
+  let fixed=0;
+  novels.forEach(n=>{ fixed+=repairNoteChapters(n); });
+  saveNotesCache();
+  await uploadMySocialData(true);
+  refreshNoteViews();
+  showToast(`🔧 已修復 ${fixed} 則留言的章節對應，並重新上傳`+'\n'+diagnoseNotes().split('\n')[0],8000);
 }
 
 // ══ Novel tags ══
@@ -8684,7 +8753,7 @@ let tocView = 'chapters'; // 'chapters' | 'bookmarks' | 'notes'
 function collectNotes(n){
   const order=new Map(); getSortedChapterIndices(n).forEach((i,k)=>order.set(n.chapters[i].id,{i,k}));
   const out=[];
-  notesOf(n.id).forEach(nt=>{ const o=order.get(nt.chapId); if(!o) return; out.push({chapIdx:o.i, k:o.k, chapTitle:n.chapters[o.i].title||('第'+(o.i+1)+'章'), note:nt}); });
+  notesOf(n.id).forEach(nt=>{ const o=order.get(nt.chapId); if(!o){ out.push({chapIdx:-1, k:1e9, chapTitle:'（找不到對應章節的留言）', note:nt, orphan:true}); return; } out.push({chapIdx:o.i, k:o.k, chapTitle:n.chapters[o.i].title||('第'+(o.i+1)+'章'), note:nt}); });
   out.sort((a,b)=>a.k-b.k || (a.note.createdAt||0)-(b.note.createdAt||0));
   return out;
 }
@@ -8715,7 +8784,7 @@ function renderNotesList(target, ctx){
     list.appendChild(e); return;
   }
   let lastChap=-1;
-  notes.forEach(({chapIdx,chapTitle,note})=>{
+  notes.forEach(({chapIdx,chapTitle,note,orphan})=>{
     if(chapIdx!==lastChap){
       const h=document.createElement('div'); h.className='note-chap-head'; h.textContent=chapTitle; list.appendChild(h);
       lastChap=chapIdx;
@@ -8739,7 +8808,7 @@ function renderNotesList(target, ctx){
       acts.appendChild(eb); acts.appendChild(db); meta.appendChild(acts);
     }
     item.appendChild(q); item.appendChild(t); item.appendChild(meta);
-    item.onclick=()=>jumpToNote(chapIdx, note.id);
+    item.onclick=()=>{ if(orphan){ showToast('這則留言對應的章節在書裡找不到（章節 id 變了）。按設定裡的「修復留言」試試，或把它刪掉。',6000); return; } jumpToNote(chapIdx, note.id); };
     list.appendChild(item);
   });
 }
