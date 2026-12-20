@@ -952,14 +952,14 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
         ③ 你把識別碼、名字、代表顏色加到下面的清單，再把產生的「安全規則」貼到 Firebase 控制台 → Firestore → 規則 → 發布。
       </div>
       <div id="readerOwnerInfo" style="font-size:12px;color:var(--ink-2)"></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-g btn-sm" onclick="copyInviteLink()">📋 複製邀請連結</button><button class="btn-g btn-sm" onclick="downloadPresetConfig()">⬇ 下載 config.json</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-g btn-sm" onclick="copyInviteLink()">📋 複製邀請連結</button><button class="btn-g btn-sm" onclick="downloadPresetConfig()">⬇ 下載 config.json</button><button class="btn-g btn-sm" onclick="openProfileModal()">✏ 我的名稱與顏色</button></div>
       <div style="font-size:12px;color:var(--ink-3);line-height:1.7">如果朋友會把網頁加到手機主畫面（主畫面的 App 看不到網址列，也沒辦法再打開邀請連結），建議把「config.json」放到 GitHub 上，跟前台網頁同一個資料夾上傳。這樣朋友打開網頁就自動帶有設定，只要登入就好，完全不用邀請連結。這個檔案只有 Firebase 設定和你的識別碼，沒有任何密碼。</div>
       <div id="readerList"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <input id="rdUid" class="pinput" placeholder="朋友的識別碼" style="flex:2;min-width:160px;font-size:12px">
         <input id="rdName" class="pinput" placeholder="名字（例：人員1）" style="flex:1;min-width:100px;font-size:13px">
         <input id="rdColor" type="color" value="#e53935" style="width:44px;height:36px;border:none;background:none;padding:0">
-        <button class="btn-g btn-sm" onclick="addReader()">＋ 加入</button>
+        <button class="btn-g btn-sm" id="rdAddBtn" onclick="addReader()">＋ 加入／更新</button>
       </div>
       <div style="font-size:12px;font-weight:600;color:var(--ink-2);margin-top:6px">Firestore 安全規則（有加入或移除讀者時，都要重新貼一次）</div>
       <textarea id="rulesText" class="pinput" rows="12" readonly style="font-family:monospace;font-size:11px;line-height:1.5"></textarea>
@@ -1007,6 +1007,7 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
       <div style="font-size:13px;line-height:1.7;color:var(--ink-2)" id="readerAccountInfo">尚未登入</div>
       <div style="font-size:11px;color:var(--ink-3)" id="frontVerInfo"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn-g btn-sm" onclick="openProfileModal()">✏ 編輯名稱與顏色</button>
         <button class="btn-g btn-sm" onclick="readerRefreshLibrary()">🔄 重新整理書庫</button>
         <button class="btn-g btn-sm" onclick="uploadMySocialData(false)" title="把這台裝置上以前寫的留言、畫的線上傳到雲端">⬆ 上傳我的留言與畫線</button>
         <button class="btn-g btn-sm" onclick="repairAndUploadNotes()" title="把對不到章節的留言對回現在的章節，並重新上傳">🔧 修復並重新上傳留言</button>
@@ -1139,6 +1140,22 @@ mark[data-has-note]::after{content:"💬";font-size:.62em;margin-left:1px;vertic
       <button class="btn-danger" onclick="confirmDeleteNovel()" style="margin-right:auto">刪除書籍</button>
       <button class="btn-ghost" onclick="closeModal('editNovelModal')">取消</button>
       <button class="btn-primary" onclick="confirmEditNovel()">儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 編輯我的名稱與顏色 -->
+<div class="modal-overlay" id="profileModal">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-head"><h2>✏ 我的名稱與顏色</h2><button class="btn-ghost btn-sm" onclick="closeModal('profileModal')">✕</button></div>
+    <div class="modal-body">
+      <div style="font-size:12px;color:var(--ink-3);line-height:1.7;margin-bottom:10px">名稱和顏色會顯示在你的留言、排名旁邊，所有人都看得到。改了之後，你以前寫的留言和排名也會一起更新。</div>
+      <input id="pfName" class="pinput" maxlength="12" placeholder="顯示名稱（最多 12 個字）" style="margin-bottom:10px">
+      <div style="display:flex;align-items:center;gap:10px"><span style="font-size:13px">代表顏色</span><input id="pfColor" type="color" style="width:48px;height:34px;border:none;background:none;padding:0"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+        <button class="btn-g btn-sm" onclick="closeModal('profileModal')">取消</button>
+        <button class="btn-g btn-sm" style="background:var(--gold);color:#fff;border-color:var(--gold)" onclick="saveMyProfile()">儲存</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1353,7 +1370,7 @@ const APP_MODE = (()=>{
   let seg=''; try{ seg=decodeURIComponent(location.pathname.replace(/\/+$/,'').split('/').pop()||''); }catch(e){ seg=location.pathname; }
   return /^admin(?![a-z0-9])/i.test(seg) ? 'admin' : 'front';
 })();
-const BUILD_ID='2026-11-24.17'; // 每次改版會變；畫面右下角會顯示，用來確認瀏覽器載入的是不是最新版
+const BUILD_ID='2026-11-24.18'; // 每次改版會變；畫面右下角會顯示，用來確認瀏覽器載入的是不是最新版
 document.body.classList.add('mode-'+APP_MODE); // 前台隱藏 .admin-only 的管理功能（見 CSS）
 (function modeStamp(){
   const d=document.createElement('div');
@@ -4161,9 +4178,15 @@ function rankWeekLabel(k){
 // ── 我的名次：本機存一份（離線也能用），登入雲端後同步 ──
 function loadMyRanksLocal(){ try{ const o=JSON.parse(localStorage.getItem('nr3_myranks')||'null'); if(o&&o.weeks) myRanks=o; }catch(e){} }
 function saveMyRanksLocal(){ try{ localStorage.setItem('nr3_myranks',JSON.stringify(myRanks)); }catch(e){} }
+function getMyProfileOverride(){ try{ const o=JSON.parse(localStorage.getItem('nr3_myprofile')||'null'); return (o&&o.name)?o:null; }catch(e){ return null; } }
+// 我的顯示名稱／顏色：優先用自己在「編輯名稱與顏色」設的，其次是管理者在讀者名單裡設的，最後才是預設值
 function rankMeInfo(){
-  if(typeof readerProfile!=='undefined' && readerProfile) return readerProfile;
-  return {uid:(fbUser&&fbUser.uid)||'me', name:(APP_MODE==='admin'||(typeof isOwnerSession==='function'&&isOwnerSession()))?'管理者':'我', color:'#b5860d'};
+  let base;
+  if(typeof readerProfile!=='undefined' && readerProfile) base=readerProfile;
+  else base={uid:(fbUser&&fbUser.uid)||'me', name:(APP_MODE==='admin'||(typeof isOwnerSession==='function'&&isOwnerSession()))?'管理者':'我', color:'#b5860d'};
+  const ov=getMyProfileOverride();
+  if(ov && (!fbUser || !ov.uid || ov.uid===fbUser.uid)) return {...base, name:ov.name, color:ov.color||base.color};
+  return base;
 }
 // 以前排名是管理者手動設在每本書上（n.rankHistory）。第一次打開新版排行榜時，把它轉成「管理者自己的名次」。
 function migrateLegacyRanks(){
@@ -5168,11 +5191,22 @@ async function loadReaderProfile(){
     const em=localStorage.getItem('nr3_fbemail')||'';
     readerProfile={uid:fbUser.uid, name:isOwnerSession()?'管理者':(em.split('@')[0]||'讀者'), color:isOwnerSession()?'#b5860d':'#888'};
   }
+  // 自己設定的名稱（存在自己的雲端區塊，換裝置也在）
+  try{
+    const d=await fsRestGet(`users/${cloudOwnerUid()}/readers/${fbUser.uid}/profile/me`);
+    if(d){
+      const o=fromFsDoc(d), ov=getMyProfileOverride();
+      if(o&&o.name && (!ov || ov.uid!==fbUser.uid || (o.updatedAt||0)>(ov.updatedAt||0)))
+        localStorage.setItem('nr3_myprofile',JSON.stringify({uid:fbUser.uid, name:o.name, color:o.color, updatedAt:o.updatedAt||0}));
+    }
+  }catch(e){}
+  const ov=getMyProfileOverride();
+  if(ov && ov.uid===fbUser.uid){ readerProfile.name=ov.name; readerProfile.color=ov.color||readerProfile.color; }
 }
 function updateReaderAccountInfo(){
   const el=document.getElementById('readerAccountInfo'); if(!el) return;
   const em=localStorage.getItem('nr3_fbemail')||'';
-  el.textContent=readerProfile?`目前身分：${readerProfile.name}（${em}）`:'尚未登入';
+  el.textContent=readerProfile?`目前身分：${rankMeInfo().name}（${em}）`:'尚未登入';
 }
 async function readerRefreshLibrary(){
   if(!fbUser){ showReaderGate('login'); return; }
@@ -5388,9 +5422,11 @@ async function renderReaderAdmin(){
     const dot=document.createElement('span'); dot.style.cssText=`width:14px;height:14px;border-radius:50%;background:${r.color};flex-shrink:0`;
     const nm=document.createElement('span'); nm.style.cssText='font-weight:600'; nm.textContent=r.name;
     const id=document.createElement('span'); id.style.cssText='flex:1;color:var(--ink-3);font-size:11px;word-break:break-all'; id.textContent=r.uid;
+    const ed=document.createElement('button'); ed.className='btn-ghost btn-sm'; ed.textContent='✏ 編輯';
+    ed.onclick=()=>{ document.getElementById('rdUid').value=r.uid; document.getElementById('rdName').value=r.name; document.getElementById('rdColor').value=r.color||'#e53935'; document.getElementById('rdName').focus(); showToast('改好名稱或顏色後，按下面的「＋ 加入／更新」'); };
     const del=document.createElement('button'); del.className='btn-ghost btn-sm'; del.textContent='移除'; del.style.color='var(--red)';
     del.onclick=()=>showConfirm(`移除「${r.name}」？移除後記得重新貼一次安全規則。`,()=>removeReader(r.uid));
-    row.appendChild(dot); row.appendChild(nm); row.appendChild(id); row.appendChild(del); list.appendChild(row);
+    row.appendChild(dot); row.appendChild(nm); row.appendChild(id); row.appendChild(ed); row.appendChild(del); list.appendChild(row);
   });
   document.getElementById('rulesText').value=buildRules();
 }
@@ -5399,7 +5435,12 @@ async function addReader(){
   if(!uid){ showToast('請輸入朋友的識別碼'); return; }
   const rs=getReaders().filter(r=>r.uid!==uid); rs.push({uid,name,color}); saveReaders(rs);
   if(fbUser && fsProjectId){
-    try{ await fsRestSet(`users/${fbUser.uid}/profiles/${uid}`,{uid,name,color}); showToast('✅ 已加入「'+name+'」，記得更新安全規則'); }
+    try{
+      await fsRestSet(`users/${fbUser.uid}/profiles/${uid}`,{uid,name,color});
+      showToast('✅ 已儲存「'+name+'」，正在更新他以前的留言和排名名稱…');
+      const n=await adminPropagateReader(uid,name,color);
+      showToast('✅ 已儲存「'+name+'」'+(n?`，並更新了 ${n} 則留言`:'')+'（有新讀者的話記得更新安全規則）',6000);
+    }
     catch(e){ showToast('已存在本機名單，但寫入雲端失敗：'+e.message,6000); }
   } else showToast('已加入名單（請登入雲端後再按一次加入，才會寫到雲端）',5000);
   document.getElementById('rdUid').value=''; document.getElementById('rdName').value='';
@@ -5983,6 +6024,55 @@ async function repairAndUploadNotes(){
   await uploadMySocialData(true);
   refreshNoteViews();
   showToast(`🔧 已修復 ${fixed} 則留言的章節對應，並重新上傳`+'\n'+diagnoseNotes().split('\n')[0],8000);
+}
+
+
+// ══ 編輯名稱與顏色 ══
+// 每個人的名稱／顏色會「抄一份」存在他自己寫的留言、排名文件裡（這樣不用另外查名單就能顯示）。
+// 所以改名字時，要把這些文件裡的名稱一起更新。
+function openProfileModal(){
+  const me=rankMeInfo();
+  document.getElementById('pfName').value=me.name||'';
+  document.getElementById('pfColor').value=/^#[0-9a-f]{6}$/i.test(me.color||'')?me.color:'#b5860d';
+  openModal('profileModal');
+  setTimeout(()=>document.getElementById('pfName').focus(),50);
+}
+async function saveMyProfile(){
+  const name=document.getElementById('pfName').value.trim().slice(0,12), color=document.getElementById('pfColor').value;
+  if(!name){ showToast('請輸入名稱'); return; }
+  const rec={uid:(fbUser&&fbUser.uid)||'', name, color, updatedAt:Date.now()};
+  localStorage.setItem('nr3_myprofile',JSON.stringify(rec));
+  if(typeof readerProfile!=='undefined' && readerProfile){ readerProfile.name=name; readerProfile.color=color; }
+  closeModal('profileModal');
+  try{ updateReaderAccountInfo(); }catch(e){}
+  if(!socialReady()){ showToast('✅ 已更新（登入雲端後，別人才會看到新名稱）',5000); return; }
+  try{
+    await fsRestSet(`users/${cloudOwnerUid()}/readers/${fbUser.uid}/profile/me`,{name,color,updatedAt:rec.updatedAt});
+    showToast('✅ 已更新，正在更新你以前的留言和排名…');
+    const n=await propagateMyProfile(name,color);
+    showToast(`✅ 名稱已更新${n?`（${n} 則留言一併更新）`:''}`,5000);
+  }catch(e){
+    console.error(e);
+    showToast('名稱已存在這台裝置，但同步到雲端失敗：'+e.message,6000);
+  }
+}
+async function propagateMyProfile(name,color){
+  const owner=cloudOwnerUid(), uid=fbUser.uid; let n=0;
+  if(Object.keys(myRanks.weeks||{}).length){ try{ await uploadMyRanks(); }catch(e){ console.warn(e); } }
+  const docs=await fsQueryEq(`users/${owner}`,'notes','uid',uid);
+  await pMap(docs, async d=>{ const o=fromFsDoc(d); if(!o||!o.id) return; o.name=name; o.color=color; await fsRestSet(`users/${owner}/notes/${o.id}`,o); n++; },4);
+  Object.keys(sharedNotes).forEach(nid=>sharedNotes[nid].forEach(x=>{ if(x.uid===uid){ x.name=name; x.color=color; } }));
+  saveNotesCache();
+  try{ refreshNoteViews(); }catch(e){}
+  return n;
+}
+// 管理者改某位讀者的名稱：把那位讀者以前的留言、排名文件裡的名稱一起更新（管理者有權限改所有人的）
+async function adminPropagateReader(uid,name,color){
+  const owner=fbUser.uid; let n=0;
+  const docs=await fsQueryEq(`users/${owner}`,'notes','uid',uid);
+  await pMap(docs, async d=>{ const o=fromFsDoc(d); if(!o||!o.id) return; o.name=name; o.color=color; await fsRestSet(`users/${owner}/notes/${o.id}`,o); n++; },4);
+  try{ const rd=await fsRestGet(`users/${owner}/ranks/${uid}`); if(rd){ const o=fromFsDoc(rd); o.name=name; o.color=color; await fsRestSet(`users/${owner}/ranks/${uid}`,o); } }catch(e){}
+  return n;
 }
 
 // ══ Novel tags ══
